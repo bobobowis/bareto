@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 
 @MainActor
-public final class AppDelegate: NSObject, NSApplicationDelegate {
+public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerforming {
   private var model: AppModel!
   private var store: MenuBarItemStore!
   private var dividers: StatusItemDividers!
@@ -136,6 +136,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     widgets = WidgetController(sampler: SystemWidgetSampler(focus: focusSource))
 
+    CommandCenter.performer = self
     registerHotkeys()
     makeWindows()
     observe()
@@ -338,6 +339,59 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     secondaryBar.toggle()
   }
 
+  // MARK: - Commands from links, AppleScript and Shortcuts
+
+  public var profileNames: [String] { model.config.profiles.map(\.name) }
+
+  public var itemNames: [String] {
+    store.refresh()
+    return store.items.filter { $0.baretoKind == nil }.map(\.title)
+  }
+
+  public func perform(_ command: BaretoCommand) async throws {
+    switch command {
+    case .showItem(let name): try await moveItem(named: name) { _ in .shown }
+    case .hideItem(let name): try await moveItem(named: name) { _ in .hidden }
+    case .toggleItem(let name): try await moveItem(named: name) { $0 == .shown ? .hidden : .shown }
+    case .openItem(let name):
+      let item = try findItem(named: name)
+      _ = await activator.activate(item.id)
+    case .switchProfile(let name):
+      guard let profile = model.config.profiles.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
+      else { throw CommandError.unknownProfile(name) }
+      switchProfile(profile.id)
+    case .revealHidden: reveal.send(.showHidden)
+    case .revealAll:
+      if !reveal.state.alwaysHiddenShown { reveal.send(.toggleAlwaysHidden) }
+    case .hideHidden: reveal.send(.hideAll)
+    case .toggleHidden: reveal.send(.toggleHidden)
+    case .toggleSecondaryBar: toggleSecondaryBar()
+    case .showCommandBar: showCommandBar()
+    case .setFocus(let on): focusSource.set(on)
+    case .openSettings(let pane):
+      settingsWindow.show(pane: pane.flatMap(SettingsPane.init(rawValue:)))
+    }
+  }
+
+  private func findItem(named name: String) throws -> MenuBarItem {
+    guard model.hasRequiredPermissions else {
+      throw CommandError.notReady("Bareto needs the Accessibility permission to work with menu bar items.")
+    }
+    store.refresh()
+    guard let item = ItemNameMatcher.find(name, in: store.items.filter({ $0.baretoKind == nil })) else {
+      throw CommandError.unknownItem(name)
+    }
+    return item
+  }
+
+  private func moveItem(named name: String, to target: (MenuBarSection) -> MenuBarSection) async throws {
+    let item = try findItem(named: name)
+    let current = store.sections.section(of: item.id) ?? .shown
+    let wanted = target(current)
+    guard wanted != current else { return }
+    await layoutEditor.move(item.id, to: wanted)
+  }
+
   public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     settingsWindow.show()
     return false
@@ -348,7 +402,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func handle(_ url: URL) {
-    guard url.scheme == "bareto" else { return }
+    guard url.scheme == CommandURL.scheme else { return }
+    if let command = CommandURL.parse(url) {
+      Task {
+        do {
+          try await perform(command)
+        } catch {
+          Log.app.error("Link failed: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+      return
+    }
+    // The remaining hosts are verification aids, not part of the public link scheme.
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     switch url.host {
     case "diagnose":
@@ -364,27 +429,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       if query.contains(where: { $0.name == "ax" }) {
         Diagnostics.writeAccessibilityDump(environment: model.environment)
       }
-    case "settings":
-      let pane = query.first { $0.name == "pane" }?.value.flatMap(SettingsPane.init(rawValue:))
-      settingsWindow.show(pane: pane)
-    case "toggle":
-      reveal.send(.toggleHidden)
-    case "reveal":
-      reveal.send(query.contains { $0.name == "all" } ? .toggleAlwaysHidden : .showHidden)
-    case "hide":
-      reveal.send(.hideAll)
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "focus":
-      focusSource.set(query.first { $0.name == "on" }?.value != "0")
-    case "profile":
-      if let name = query.first(where: { $0.name == "name" })?.value,
-        let profile = model.config.profiles.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
-      {
-        switchProfile(profile.id)
-      }
     case "appearance":
-      // Verification aid: forces Bareto's own windows light or dark without touching the system setting.
       switch query.first(where: { $0.name == "mode" })?.value {
       case "light": NSApp.appearance = NSAppearance(named: .aqua)
       case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -394,10 +441,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       if let kind = query.first(where: { $0.name == "kind" })?.value.flatMap(BarStyleKind.init(rawValue:)) {
         model.config.activeProfile.menuBarStyle.kind = kind
       }
-    case "command-bar":
-      showCommandBar()
-    case "secondary-bar":
-      toggleSecondaryBar()
     default:
       Log.app.error("Unhandled URL: \(url.absoluteString, privacy: .public)")
     }

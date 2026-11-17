@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="Bareto Terminology">
+  <suite name="Bareto Suite" code="Brto" description="Control the menu bar through Bareto.">
+
+    <command name="activate profile" code="BrtoProf" description="Switch to a profile by name.">
+      <cocoa class="BaretoActivateProfileCommand"/>
+      <direct-parameter type="text" description="The profile's name."/>
+    </command>
+
+    <command name="list profiles" code="BrtoLsPr" description="The names of all profiles.">
+      <cocoa class="BaretoListProfilesCommand"/>
+      <result description="Profile names.">
+        <type type="text" list="yes"/>
+      </result>
+    </command>
+
+    <command name="list items" code="BrtoLsIt" description="The names of the menu bar items Bareto can see.">
+      <cocoa class="BaretoListItemsCommand"/>
+      <result description="Item names.">
+        <type type="text" list="yes"/>
+      </result>
+    </command>
+
+    <command name="show item" code="BrtoShIt" description="Move a menu bar item to the shown section.">
+      <cocoa class="BaretoShowItemCommand"/>
+      <direct-parameter type="text" description="The item's name, or the name of its app."/>
+    </command>
+
+    <command name="hide item" code="BrtoHiIt" description="Move a menu bar item to the hidden section.">
+      <cocoa class="BaretoHideItemCommand"/>
+      <direct-parameter type="text" description="The item's name, or the name of its app."/>
+    </command>
+
+    <command name="toggle item" code="BrtoTgIt" description="Move a menu bar item between the shown and hidden sections.">
+      <cocoa class="BaretoToggleItemCommand"/>
+      <direct-parameter type="text" description="The item's name, or the name of its app."/>
+    </command>
+
+    <command name="open item" code="BrtoOpIt" description="Reveal a menu bar item if needed and open its menu.">
+      <cocoa class="BaretoOpenItemCommand"/>
+      <direct-parameter type="text" description="The item's name, or the name of its app."/>
+    </command>
+
+    <command name="reveal hidden items" code="BrtoRevl" description="Show the hidden section.">
+      <cocoa class="BaretoRevealCommand"/>
+    </command>
+
+    <command name="conceal hidden items" code="BrtoConc" description="Hide the hidden section again.">
+      <cocoa class="BaretoConcealCommand"/>
+    </command>
+
+    <command name="set focus state" code="BrtoFocs" description="Tell Bareto whether a Focus is on, for its Focus triggers.">
+      <cocoa class="BaretoSetFocusCommand"/>
+      <direct-parameter type="boolean" description="True when a Focus is on."/>
+    </command>
+
+  </suite>
+</dictionary>

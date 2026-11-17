@@ -95,23 +95,9 @@ struct SettingsView: View {
     case .triggers: TriggersPane()
     case .widgets: WidgetsPane()
     case .notch: NotchPane()
+    case .integrations: IntegrationsPane()
     case .about: AboutPane()
-    default: UnbuiltPane(pane: pane)
     }
-  }
-}
-
-/// Stands in for a pane whose milestone has not landed yet.
-struct UnbuiltPane: View {
-  let pane: SettingsPane
-
-  var body: some View {
-    VStack(spacing: 10) {
-      Image(systemName: pane.symbolName).font(.system(size: 34)).foregroundStyle(.secondary)
-      Text(pane.title).font(.title2)
-      Text("Not built yet.").foregroundStyle(.secondary)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }
 
