@@ -21,6 +21,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var groupStripModel: SecondaryBarModel!
   private var groupStrip: SecondaryBarController!
   private var groupAnchorX: CGFloat?
+  private var widgets: WidgetController!
   private var clipboard: ClipboardHistory!
   private let focusSource = FocusFactSource()
   private var factsMonitor: FactsMonitor!
@@ -133,6 +134,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       await self?.applyAutomatedLayout(layout)
     }
 
+    widgets = WidgetController(sampler: SystemWidgetSampler(focus: focusSource))
+
     registerHotkeys()
     makeWindows()
     observe()
@@ -232,6 +235,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       .map(\.spacers)
       .removeDuplicates()
       .sink { [weak self] spacers in self?.ownItems.sync(spacers: spacers) }
+      .store(in: &subscriptions)
+    model.$config
+      .map(\.widgets)
+      .removeDuplicates()
+      .sink { [weak self] widgets in self?.widgets.sync(widgets) }
       .store(in: &subscriptions)
     model.$config
       .map(\.groups)
@@ -435,7 +443,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       overlayWindows: overlay.windowCount,
       spacerItems: ownItems.counts.spacers,
       groupItems: ownItems.counts.groups,
-      systemSpacing: SpacingController(defaults: SystemHostDefaults()).current?.rawValue ?? "custom"
+      systemSpacing: SpacingController(defaults: SystemHostDefaults()).current?.rawValue ?? "custom",
+      widgets: widgets.currentTexts
     )
   }
 }

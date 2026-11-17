@@ -93,6 +93,7 @@ struct SettingsView: View {
     case .spacing: SpacingPane()
     case .profiles: ProfilesPane()
     case .triggers: TriggersPane()
+    case .widgets: WidgetsPane()
     case .notch: NotchPane()
     case .about: AboutPane()
     default: UnbuiltPane(pane: pane)

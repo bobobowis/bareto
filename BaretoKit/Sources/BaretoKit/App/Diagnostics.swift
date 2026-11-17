@@ -60,6 +60,7 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var spacerItems: Int
     public var groupItems: Int
     public var systemSpacing: String
+    public var widgets: [String: String]
   }
 }
 

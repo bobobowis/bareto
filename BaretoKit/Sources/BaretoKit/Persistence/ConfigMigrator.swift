@@ -51,7 +51,12 @@ public struct ConfigMigrator: Sendable {
 }
 
 public enum ConfigMigrations {
-  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5]
+  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6]
+
+  /// Version 6 adds widgets.
+  static let v5ToV6 = ConfigMigration(fromVersion: 5) { json in
+    json["widgets"] = json["widgets"] ?? [Any]()
+  }
 
   /// Version 5 gives every profile its own styles and spacing, and adds spacers and groups.
   static let v4ToV5 = ConfigMigration(fromVersion: 4) { json in
