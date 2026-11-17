@@ -36,19 +36,54 @@ public struct GeneralSettings: Codable, Equatable, Sendable {
 }
 
 public struct AppConfig: Codable, Equatable, Sendable {
-  public static let currentSchemaVersion = 1
+  public static let currentSchemaVersion = 2
+  /// The profile every install starts with. A fixed ID keeps default configs comparable.
+  public static let defaultProfileID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
 
   public var schemaVersion: Int
   public var hasCompletedOnboarding: Bool
   public var general: GeneralSettings
+  public var profiles: [Profile]
+  public var activeProfileID: UUID
+  public var itemOptions: [ItemOptions]
 
   public init(
     schemaVersion: Int = AppConfig.currentSchemaVersion,
     hasCompletedOnboarding: Bool = false,
-    general: GeneralSettings = GeneralSettings()
+    general: GeneralSettings = GeneralSettings(),
+    profiles: [Profile] = [Profile(id: AppConfig.defaultProfileID, name: "Default")],
+    activeProfileID: UUID = AppConfig.defaultProfileID,
+    itemOptions: [ItemOptions] = []
   ) {
     self.schemaVersion = schemaVersion
     self.hasCompletedOnboarding = hasCompletedOnboarding
     self.general = general
+    self.profiles = profiles
+    self.activeProfileID = activeProfileID
+    self.itemOptions = itemOptions
+  }
+
+  public var activeProfile: Profile {
+    get {
+      profiles.first { $0.id == activeProfileID } ?? profiles.first ?? Profile(id: activeProfileID, name: "Default")
+    }
+    set {
+      if let index = profiles.firstIndex(where: { $0.id == newValue.id }) {
+        profiles[index] = newValue
+      } else {
+        profiles.append(newValue)
+      }
+      activeProfileID = newValue.id
+    }
+  }
+
+  public func options(for id: MenuItemID) -> ItemOptions {
+    itemOptions.first { $0.id == id } ?? ItemOptions(id: id)
+  }
+
+  /// Stores `options`, dropping the entry when it holds nothing but defaults.
+  public mutating func setOptions(_ options: ItemOptions) {
+    itemOptions.removeAll { $0.id == options.id }
+    if !options.isDefault { itemOptions.append(options) }
   }
 }

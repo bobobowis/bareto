@@ -51,7 +51,24 @@ public struct ConfigMigrator: Sendable {
 }
 
 public enum ConfigMigrations {
-  public static let all: [ConfigMigration] = [v0ToV1]
+  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2]
+
+  /// Version 2 adds profiles and per-item options.
+  static let v1ToV2 = ConfigMigration(fromVersion: 1) { json in
+    let defaultID = AppConfig.defaultProfileID.uuidString
+    if (json["profiles"] as? [Any])?.isEmpty ?? true {
+      json["profiles"] = [
+        [
+          "id": defaultID,
+          "name": "Default",
+          "layout": ["shown": [Any](), "hidden": [Any](), "alwaysHidden": [Any]()],
+        ] as ConfigJSON
+      ]
+      json["activeProfileID"] = defaultID
+    }
+    json["activeProfileID"] = json["activeProfileID"] ?? defaultID
+    json["itemOptions"] = json["itemOptions"] ?? [Any]()
+  }
 
   /// Version 0 was the pre-release flat layout: reveal options sat at the top level.
   static let v0ToV1 = ConfigMigration(fromVersion: 0) { json in

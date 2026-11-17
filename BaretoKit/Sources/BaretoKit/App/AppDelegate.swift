@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import SwiftUI
 
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,6 +9,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var dividers: StatusItemDividers!
   private var reveal: RevealController!
   private var hotkeys: HotkeyCenter!
+  private var layoutEditor: LayoutEditorModel!
   private var statusItem: AppStatusItemController!
   private var settingsWindow: SettingsWindowController!
   private var onboardingWindow: OnboardingWindowController!
@@ -38,7 +40,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     reveal.onStateChange = { [weak self] _ in self?.store.scheduleRefresh() }
     hotkeys = HotkeyCenter(reveal: reveal)
 
-    settingsWindow = SettingsWindowController(model: model, store: store, reveal: reveal)
+    let coordinator = LayoutCoordinator(
+      store: store,
+      mover: DragItemMover(pointer: SystemPointerEvents()),
+      reveal: reveal
+    )
+    layoutEditor = LayoutEditorModel(
+      model: model,
+      store: store,
+      coordinator: coordinator,
+      images: ItemImageProvider(capture: SystemScreenRegionCapture())
+    )
+
+    settingsWindow = SettingsWindowController { [model, store, reveal, layoutEditor] view in
+      AnyView(
+        view
+          .environmentObject(model!)
+          .environmentObject(store!)
+          .environmentObject(reveal!)
+          .environmentObject(layoutEditor!)
+          .environmentObject(layoutEditor!.images)
+      )
+    }
     onboardingWindow = OnboardingWindowController(model: model)
 
     model.$config
@@ -89,7 +112,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         Diagnostics.writeAccessibilityDump(environment: model.environment)
       }
     case "settings":
-      settingsWindow.show()
+      let pane = query.first { $0.name == "pane" }?.value.flatMap(SettingsPane.init(rawValue:))
+      settingsWindow.show(pane: pane)
     case "toggle":
       reveal.send(.toggleHidden)
     case "reveal":

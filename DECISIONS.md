@@ -86,6 +86,21 @@ with few items one capped divider may not cover the free room; extra filler item
 Sources: https://github.com/dwarvesf/hidden/pull/400, https://github.com/pnikolaidis/icemelt/pull/46,
 https://github.com/pnikolaidis/icemelt/issues/47.
 
+## D8. Moving items on macOS 27 is an open risk (SPEC §3.4 "Reordering")
+
+The spec's synthesized ⌘-drag is implemented (`DragGesture`, `DragItemMover`) with verification and
+retry after each drag (`LayoutCoordinator`). Whether `MenuBarAgent` honours synthetic drags is
+unknown: IceMelt PR #46 says it does not, IceMelt issue #47 suggests a HID-level drag with
+accessibility frames may. To try, in order, once Accessibility is granted:
+
+1. The current path: events posted at the HID tap with the ⌘ flag, frames from the agent's tree.
+2. Slower drags with more intermediate points and a held ⌘ key-down event before the mouse-down.
+3. Moving only Bareto's own dividers instead of other apps' items (a divider is our own status item;
+   dragging one item across N others replaces N drags and may be accepted where foreign items are not).
+4. Fall back to guided manual arrangement: the Layout pane already explains the native ⌘-drag.
+
+No private API (`MenuBarClientCore`) is used; other tools report Apple can break those in a point update.
+
 ## D5. Diagnostics hook for terminal verification
 
 Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a

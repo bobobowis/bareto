@@ -49,10 +49,50 @@ import Testing
     #expect(result["schemaVersion"] as? Int == 2)
   }
 
+  @Test func versionOneGainsADefaultProfile() throws {
+    let v1 =
+      #"{"schemaVersion": 1, "hasCompletedOnboarding": true, "general": {"revealOnClick": false, "revealOnHover": true, "hoverDelay": 0.4, "revealOnScroll": false, "autoRehide": true, "autoRehideDelay": 7, "newItemPlacement": "hidden"}}"#
+    let config = try FileConfigStore.decode(Data(v1.utf8))
+    #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
+    #expect(config.hasCompletedOnboarding)
+    #expect(config.general.autoRehideDelay == 7)
+    #expect(config.general.newItemPlacement == .hidden)
+    #expect(config.profiles.map(\.name) == ["Default"])
+    #expect(config.activeProfileID == AppConfig.defaultProfileID)
+    #expect(config.activeProfile.layout.isEmpty)
+    #expect(config.itemOptions.isEmpty)
+  }
+
   @Test func everyVersionBelowCurrentHasAMigration() {
     for version in 0..<AppConfig.currentSchemaVersion {
       #expect(ConfigMigrations.all.contains { $0.fromVersion == version }, "no migration from v\(version)")
     }
+  }
+}
+
+@Suite struct AppConfigTests {
+  @Test func activeProfileFallsBackToTheFirstProfile() {
+    var config = AppConfig()
+    config.activeProfileID = UUID()
+    #expect(config.activeProfile.name == "Default")
+  }
+
+  @Test func settingTheActiveProfileUpdatesItInPlace() {
+    var config = AppConfig()
+    var profile = config.activeProfile
+    profile.name = "Renamed"
+    config.activeProfile = profile
+    #expect(config.profiles.map(\.name) == ["Renamed"])
+  }
+
+  @Test func defaultItemOptionsAreNotStored() {
+    var config = AppConfig()
+    let item = MenuItemID(bundleID: "com.example", key: "a")
+    config.setOptions(ItemOptions(id: item, showOnUpdate: true))
+    #expect(config.options(for: item).showOnUpdate)
+    config.setOptions(ItemOptions(id: item))
+    #expect(config.itemOptions.isEmpty)
+    #expect(!config.options(for: item).showOnUpdate)
   }
 }
 
@@ -74,6 +114,10 @@ import Testing
     config.general.revealOnHover = true
     config.general.autoRehideDelay = 3
     config.general.newItemPlacement = .hidden
+    let item = MenuItemID(bundleID: "com.example.sync", key: "status")
+    config.activeProfile.layout.place(item, in: .hidden)
+    config.profiles.append(Profile(name: "Focus", hotkey: Hotkey(keyCode: 3, modifiers: 256)))
+    config.setOptions(ItemOptions(id: item, showOnUpdate: true, hotkey: Hotkey(keyCode: 1, modifiers: 4096)))
     try FileConfigStore(directory: directory).save(config)
     #expect(FileConfigStore(directory: directory).load() == config)
   }

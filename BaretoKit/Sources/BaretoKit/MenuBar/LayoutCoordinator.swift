@@ -1,0 +1,107 @@
+import Foundation
+
+public struct LayoutApplyResult: Equatable, Sendable {
+  public var planned: Int
+  public var moved: Int
+  public var failed: [MenuItemID]
+
+  public var succeeded: Bool { failed.isEmpty }
+}
+
+/// Makes the real menu bar match a wanted layout: plans the moves, drags each item, checks the
+/// result after every drag and retries the ones that did not land.
+@MainActor
+public final class LayoutCoordinator {
+  private let store: MenuBarItemStore
+  private let mover: any ItemMoving
+  private let reveal: RevealController
+  private let settle: Duration
+  private let maxAttempts: Int
+  public private(set) var isApplying = false
+
+  public init(
+    store: MenuBarItemStore,
+    mover: any ItemMoving,
+    reveal: RevealController,
+    settle: Duration = .milliseconds(350),
+    maxAttempts: Int = 3
+  ) {
+    self.store = store
+    self.mover = mover
+    self.reveal = reveal
+    self.settle = settle
+    self.maxAttempts = maxAttempts
+  }
+
+  /// The current bar as a layout. Everything is revealed first: hidden items report no usable
+  /// position while they are out of the bar.
+  public func captureCurrentLayout() async -> BarLayout? {
+    await withEverythingRevealed {
+      guard self.store.items.contains(where: { $0.baretoKind == .hiddenDivider }) else { return nil }
+      return BarLayout(self.store.sections)
+    }
+  }
+
+  public func apply(_ layout: BarLayout, newItemPlacement: MenuBarSection = .shown) async -> LayoutApplyResult {
+    guard !isApplying else { return LayoutApplyResult(planned: 0, moved: 0, failed: []) }
+    isApplying = true
+    defer { isApplying = false }
+    return await withEverythingRevealed {
+      let current = self.store.items.map(\.id)
+      let target = LayoutPlanner.targetOrder(current: current, layout: layout, newItemPlacement: newItemPlacement)
+      let moves = LayoutPlanner.moves(from: current, to: target)
+      var result = LayoutApplyResult(planned: moves.count, moved: 0, failed: [])
+      for move in moves {
+        if await self.performVerified(move) {
+          result.moved += 1
+        } else {
+          result.failed.append(move.item)
+        }
+      }
+      return result
+    }
+  }
+
+  private func performVerified(_ move: ItemMove) async -> Bool {
+    for attempt in 0..<maxAttempts {
+      if isSatisfied(move) { return true }
+      guard await mover.perform(move, items: store.items) else { return false }
+      // Back off a little more on each retry; the bar animates items into place.
+      try? await Task.sleep(for: settle * (attempt + 1))
+      store.refresh()
+    }
+    return isSatisfied(move)
+  }
+
+  private func isSatisfied(_ move: ItemMove) -> Bool {
+    let order = store.items.map(\.id)
+    guard let itemIndex = order.firstIndex(of: move.item) else { return false }
+    switch move.destination {
+    case .leftOf(let anchor):
+      return order.firstIndex(of: anchor) == itemIndex + 1
+    case .rightOf(let anchor):
+      return order.firstIndex(of: anchor) == itemIndex - 1
+    }
+  }
+
+  private func withEverythingRevealed<T>(_ body: () async -> T) async -> T {
+    let before = reveal.state
+    let fullyRevealed = RevealState(hiddenShown: true, alwaysHiddenShown: true)
+    if before != fullyRevealed {
+      if !before.hiddenShown { reveal.send(.showHidden) }
+      if !reveal.state.alwaysHiddenShown { reveal.send(.toggleAlwaysHidden) }
+      try? await Task.sleep(for: settle * 2)
+    }
+    reveal.send(.interactionBegan)
+    store.refresh()
+    let value = await body()
+    reveal.send(.interactionEnded)
+    if !before.isAnythingShown {
+      reveal.send(.hideAll)
+    } else if !before.alwaysHiddenShown, reveal.state.alwaysHiddenShown {
+      reveal.send(.toggleAlwaysHidden)
+    }
+    store.scheduleRefresh()
+    return value
+  }
+}

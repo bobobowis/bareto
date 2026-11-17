@@ -51,20 +51,26 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   }
 }
 
+/// Which pane Settings shows. Shared so a URL or a menu command can open a specific pane.
+@MainActor
+final class SettingsNavigation: ObservableObject {
+  @Published var selection: SettingsPane? = .general
+}
+
 struct SettingsView: View {
   @EnvironmentObject private var model: AppModel
-  @State private var selection: SettingsPane? = .general
+  @EnvironmentObject private var navigation: SettingsNavigation
 
   var body: some View {
     NavigationSplitView {
-      List(SettingsPane.allCases, selection: $selection) { pane in
+      List(SettingsPane.allCases, selection: $navigation.selection) { pane in
         Label(pane.title, systemImage: pane.symbolName).tag(pane)
       }
       .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
     } detail: {
-      detail(for: selection ?? .general)
+      detail(for: navigation.selection ?? .general)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .navigationTitle((selection ?? .general).title)
+        .navigationTitle((navigation.selection ?? .general).title)
     }
     .alert(
       "Something went wrong",

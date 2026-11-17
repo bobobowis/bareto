@@ -56,21 +56,22 @@ class HostedWindowController<Content: View>: NSObject, NSWindowDelegate {
 @MainActor
 final class SettingsWindowController {
   private let controller: HostedWindowController<AnyView>
+  private let navigation = SettingsNavigation()
 
-  init(model: AppModel, store: MenuBarItemStore, reveal: RevealController) {
+  /// `inject` attaches the app's shared objects to the settings view.
+  init(inject: @escaping (SettingsView) -> AnyView) {
+    let navigation = navigation
     controller = HostedWindowController(
       title: "Bareto Settings",
       size: NSSize(width: 860, height: 580),
       resizable: true
     ) {
-      AnyView(
-        SettingsView()
-          .environmentObject(model)
-          .environmentObject(store)
-          .environmentObject(reveal)
-      )
+      AnyView(inject(SettingsView()).environmentObject(navigation))
     }
   }
 
-  func show() { controller.show() }
+  func show(pane: SettingsPane? = nil) {
+    if let pane { navigation.selection = pane }
+    controller.show()
+  }
 }
