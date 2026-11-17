@@ -5,7 +5,15 @@ set -euo pipefail
 APP="$1"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IDENTITY="$("$ROOT/scripts/signing-identity.sh")"
-SIGN=(codesign --force --timestamp=none --options runtime --sign "$IDENTITY")
+
+# Notarization requires a secure timestamp from Apple's server. The self-signed development
+# identity cannot be notarized anyway, so it skips the network round trip.
+if [ "$IDENTITY" = "Bareto Dev" ]; then
+  TIMESTAMP=--timestamp=none
+else
+  TIMESTAMP=--timestamp
+fi
+SIGN=(codesign --force "$TIMESTAMP" --options runtime --sign "$IDENTITY")
 
 FRAMEWORK="$APP/Contents/Frameworks/Sparkle.framework"
 if [ -d "$FRAMEWORK" ]; then

@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import SwiftUI
 
 @MainActor
@@ -29,6 +30,7 @@ struct OnboardingView: View {
   enum Step: Int, CaseIterable {
     case welcome
     case permissions
+    case shortcuts
     case done
   }
 
@@ -42,6 +44,7 @@ struct OnboardingView: View {
         switch step {
         case .welcome: welcome
         case .permissions: permissions
+        case .shortcuts: shortcuts
         case .done: done
         }
       }
@@ -102,16 +105,34 @@ struct OnboardingView: View {
     .padding(28)
   }
 
+  private var shortcuts: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Keyboard shortcuts").font(.title.bold())
+      Text("Optional. Pick keys now or later in Settings; everything in Bareto can be done from the keyboard.")
+        .foregroundStyle(.secondary)
+      Form {
+        KeyboardShortcuts.Recorder("Show or hide hidden items", name: .toggleHidden)
+        KeyboardShortcuts.Recorder("Open the Command Bar", name: .toggleCommandBar)
+        KeyboardShortcuts.Recorder("Show or hide the Secondary Bar", name: .toggleSecondaryBar)
+      }
+      .formStyle(.grouped)
+      Spacer()
+    }
+    .padding(28)
+  }
+
   private var done: some View {
     VStack(spacing: 14) {
       Image(systemName: "checkmark.circle.fill")
         .font(.system(size: 54))
         .foregroundStyle(.green)
       Text("Bareto is ready").font(.largeTitle.bold())
-      Text("Find it in the menu bar. Open Settings from its menu to arrange your items.")
-        .multilineTextAlignment(.center)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 48)
+      Text(
+        "Find it in the menu bar. Hold ⌘ and drag items to the left of Bareto's marker to hide them, or arrange them in Settings → Menu Bar Layout."
+      )
+      .multilineTextAlignment(.center)
+      .foregroundStyle(.secondary)
+      .padding(.horizontal, 48)
     }
   }
 }

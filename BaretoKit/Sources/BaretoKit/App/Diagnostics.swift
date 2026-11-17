@@ -61,6 +61,10 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var groupItems: Int
     public var systemSpacing: String
     public var widgets: [String: String]
+    public var updatesConfigured: Bool
+    public var license: String
+    public var crashReports: Int
+    public var lastRevealMilliseconds: Double?
   }
 }
 

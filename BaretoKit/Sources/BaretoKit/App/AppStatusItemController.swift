@@ -8,6 +8,7 @@ final class AppStatusItemController: NSObject, NSMenuDelegate {
     var toggleHidden: () -> Void
     var toggleAlwaysHidden: () -> Void
     var openSettings: () -> Void
+    var checkForUpdates: (() -> Void)?
     var quit: () -> Void
   }
 
@@ -73,6 +74,9 @@ final class AppStatusItemController: NSObject, NSMenuDelegate {
     )
     menu.addItem(.separator())
     menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+    if actions.checkForUpdates != nil {
+      menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
+    }
     menu.addItem(.separator())
     menu.addItem(item("Quit Bareto", #selector(quit), key: "q"))
     return menu
@@ -89,6 +93,8 @@ final class AppStatusItemController: NSObject, NSMenuDelegate {
   @objc private func toggleAlwaysHidden() { actions.toggleAlwaysHidden() }
 
   @objc private func openSettings() { actions.openSettings() }
+
+  @objc private func checkForUpdates() { actions.checkForUpdates?() }
 
   @objc private func quit() { actions.quit() }
 }

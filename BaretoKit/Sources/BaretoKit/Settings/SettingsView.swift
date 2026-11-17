@@ -100,15 +100,3 @@ struct SettingsView: View {
     }
   }
 }
-
-struct AboutPane: View {
-  var body: some View {
-    let info = Bundle.main.infoDictionary ?? [:]
-    Form {
-      LabeledContent("Version", value: info["CFBundleShortVersionString"] as? String ?? "dev")
-      LabeledContent("Build", value: info["CFBundleVersion"] as? String ?? "0")
-      LabeledContent("macOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
-    }
-    .formStyle(.grouped)
-  }
-}

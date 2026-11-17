@@ -126,6 +126,42 @@ The spec's data model carries `hotkey` fields on items and profiles. KeyboardSho
 persists each recorded shortcut in UserDefaults, so the config does not duplicate them. Cost: an
 exported config file does not carry hotkeys.
 
+## D13. Widgets sample on timers
+
+A widget is a live readout, so it re-reads its source every N seconds (minimum 1 s, per widget). This is
+the feature, not background polling: with no widgets configured no timer exists. Six widgets, two at 1 s,
+cost 1.6% CPU here. Now Playing is event-driven (notifications from Music and Spotify).
+
+## D14. Licensing and updates are inert unless a release configures them
+
+The spec lists licensing as skippable for an MVP and names no vendor. Bareto has an offline verifier
+(Ed25519 signature over a small JSON payload, 28-day trial) and Sparkle wired in, but both stay off unless
+`make release` is given keys: no public license key means nothing is enforced, and no feed address plus
+signing key means the app never contacts a server. Even when enforced, an ended trial only shows in About;
+no feature is switched off, because the business rules are the owner's call.
+
+The made-up feed address that an early Info.plist carried was removed: a shipped app must not poll a
+domain nobody controls.
+
+## D15. "Show for updates" reveals the section, and notices changes late (narrows SPEC §2.1)
+
+The spec shows a single hidden item for a while when its icon changes. Bareto reveals the whole hidden
+section for the item's set duration, because showing one item alone means moving it, which is slow and
+depends on D8. A change is detected by comparing each watched item's title and width whenever the item
+list is read again, so it is noticed at the next refresh, not instantly. Watching accessibility change
+notifications from `MenuBarAgent` would close that gap; it needs the Accessibility grant to develop.
+
+## D16. Crash reports use MetricKit and stay local
+
+No third-party crash SDK (the dependency list is fixed). MetricKit delivers the previous run's crash and
+hang diagnostics at the next launch; Bareto writes them to `~/Library/Logs/Bareto/` and uploads nothing.
+
+## D17. Verification-only links
+
+`bareto://diagnose`, `snapshot`, `appearance` and `style` exist so the app can be checked from a terminal
+that may not capture the screen. They change nothing a user could not change in Settings, except
+`appearance`, which only forces Bareto's own windows light or dark until it quits.
+
 ## D5. Diagnostics hook for terminal verification
 
 Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a

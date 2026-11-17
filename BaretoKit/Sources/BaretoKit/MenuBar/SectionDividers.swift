@@ -23,6 +23,8 @@ public final class StatusItemDividers: SectionDividing {
   private let displayWidths: () -> [CGFloat]
   private var ramps: [ObjectIdentifier: Task<Void, Never>] = [:]
   public private(set) var state = RevealState.collapsed
+  /// How long the last reveal took to hand its new lengths to the system, in milliseconds.
+  public private(set) var lastRevealMilliseconds: Double?
 
   public init(
     strategy: HidingStrategy,
@@ -57,6 +59,13 @@ public final class StatusItemDividers: SectionDividing {
   public var lengths: (hidden: CGFloat, alwaysHidden: CGFloat) { (hidden.length, alwaysHidden.length) }
 
   public func apply(_ state: RevealState) {
+    let isReveal = state.hiddenShown && !self.state.hiddenShown
+    let started = DispatchTime.now().uptimeNanoseconds
+    defer {
+      if isReveal {
+        lastRevealMilliseconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+      }
+    }
     self.state = state
     let collapsed = DividerLengthPlanner.collapsedLength(strategy: strategy, displayWidths: displayWidths())
     let revealed = DividerLengthPlanner.revealedLength

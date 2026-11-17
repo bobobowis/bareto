@@ -22,6 +22,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   private var groupStrip: SecondaryBarController!
   private var groupAnchorX: CGFloat?
   private var widgets: WidgetController!
+  private let updates = UpdateController()
+  private let license = LicenseModel(
+    verifier: LicenseVerifier(publicKeyBase64: Bundle.main.infoDictionary?["BaretoLicensePublicKey"] as? String),
+    store: DefaultsLicenseStore()
+  )
+  private var updateDetector = UpdateDetector()
+  private var updateRehide: Task<Void, Never>?
   private var clipboard: ClipboardHistory!
   private let focusSource = FocusFactSource()
   private var factsMonitor: FactsMonitor!
@@ -52,6 +59,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
         toggleHidden: { [weak self] in self?.iconClicked() },
         toggleAlwaysHidden: { [weak self] in self?.reveal.send(.toggleAlwaysHidden) },
         openSettings: { [weak self] in self?.settingsWindow.show() },
+        checkForUpdates: updates.isAvailable ? { [updates] in updates.checkForUpdates() } : nil,
         quit: { NSApp.terminate(nil) }
       ),
       revealOnClick: { [weak self] in self?.model.config.general.revealOnClick ?? true },
@@ -137,6 +145,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     widgets = WidgetController(sampler: SystemWidgetSampler(focus: focusSource))
 
     CommandCenter.performer = self
+    CrashReports.shared.start()
     registerHotkeys()
     makeWindows()
     observe()
@@ -169,7 +178,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
 
   private func makeWindows() {
     settingsWindow = SettingsWindowController {
-      [model, store, reveal, layoutEditor, images, notch, clipboard, hotkeys, automation] view in
+      [model, store, reveal, layoutEditor, images, notch, clipboard, hotkeys, automation, updates, license] view in
       AnyView(
         view
           .environmentObject(model!)
@@ -181,6 +190,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
           .environmentObject(clipboard!)
           .environmentObject(hotkeys)
           .environmentObject(automation!)
+          .environmentObject(updates)
+          .environmentObject(license)
       )
     }
     onboardingWindow = OnboardingWindowController(model: model)
@@ -255,7 +266,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       .dropFirst()
       .sink { [weak self] _ in
         // Runs after the store has published, so the controllers read the new sections.
-        Task { @MainActor in await self?.notch.itemsChanged() }
+        Task { @MainActor in
+          await self?.notch.itemsChanged()
+          self?.showChangedItems()
+        }
       }
       .store(in: &subscriptions)
     NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -289,6 +303,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       if !secondaryBar.isVisible { secondaryBar.show() }
     } else {
       reveal.send(.showHidden)
+    }
+  }
+
+  /// "Show briefly when this item changes": reveals the hidden section for the item's set time.
+  private func showChangedItems() {
+    let watched = Set(model.config.itemOptions.filter(\.showOnUpdate).map(\.id))
+    let changed = updateDetector.changedItems(in: store.items, watching: watched)
+    let hiddenIDs = Set((store.sections.hidden + store.sections.alwaysHidden).map(\.id))
+    let relevant = changed.filter { hiddenIDs.contains($0.id) }
+    guard !relevant.isEmpty, !reveal.state.hiddenShown else { return }
+    let duration = relevant.map { model.config.options(for: $0.id).showOnUpdateDuration }.max() ?? 5
+    reveal.send(.showHidden)
+    updateRehide?.cancel()
+    updateRehide = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(duration))
+      guard !Task.isCancelled else { return }
+      self?.reveal.send(.rehideTimerFired)
     }
   }
 
@@ -487,7 +518,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       spacerItems: ownItems.counts.spacers,
       groupItems: ownItems.counts.groups,
       systemSpacing: SpacingController(defaults: SystemHostDefaults()).current?.rawValue ?? "custom",
-      widgets: widgets.currentTexts
+      widgets: widgets.currentTexts,
+      updatesConfigured: updates.isAvailable,
+      license: license.state.summary,
+      crashReports: CrashReports.count(),
+      lastRevealMilliseconds: dividers.lastRevealMilliseconds
     )
   }
 }
