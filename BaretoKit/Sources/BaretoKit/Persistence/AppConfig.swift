@@ -82,7 +82,7 @@ public struct CommandBarSettings: Codable, Equatable, Sendable {
 }
 
 public struct AppConfig: Codable, Equatable, Sendable {
-  public static let currentSchemaVersion = 4
+  public static let currentSchemaVersion = 5
   /// The profile every install starts with. A fixed ID keeps default configs comparable.
   public static let defaultProfileID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
 
@@ -97,6 +97,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
   public var commandBar: CommandBarSettings
   public var triggers: [Trigger]
   public var profilePairings: [ProfilePairing]
+  public var spacers: [SpacerItem]
+  public var groups: [ItemGroup]
 
   public init(
     schemaVersion: Int = AppConfig.currentSchemaVersion,
@@ -109,7 +111,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
     notch: NotchSettings = NotchSettings(),
     commandBar: CommandBarSettings = CommandBarSettings(),
     triggers: [Trigger] = [],
-    profilePairings: [ProfilePairing] = []
+    profilePairings: [ProfilePairing] = [],
+    spacers: [SpacerItem] = [],
+    groups: [ItemGroup] = []
   ) {
     self.schemaVersion = schemaVersion
     self.hasCompletedOnboarding = hasCompletedOnboarding
@@ -122,6 +126,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     self.commandBar = commandBar
     self.triggers = triggers
     self.profilePairings = profilePairings
+    self.spacers = spacers
+    self.groups = groups
   }
 
   public var activeProfile: Profile {

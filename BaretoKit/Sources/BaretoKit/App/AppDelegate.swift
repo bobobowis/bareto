@@ -16,6 +16,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var secondaryBarModel: SecondaryBarModel!
   private var secondaryBar: SecondaryBarController!
   private var pointerReveal: PointerRevealController!
+  private let overlay = MenuBarOverlayController()
+  private let ownItems = OwnItemsController()
+  private var groupStripModel: SecondaryBarModel!
+  private var groupStrip: SecondaryBarController!
+  private var groupAnchorX: CGFloat?
   private var clipboard: ClipboardHistory!
   private let focusSource = FocusFactSource()
   private var factsMonitor: FactsMonitor!
@@ -81,6 +86,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         await images!.refresh(store!.items)
       }
     )
+    secondaryBarModel.style = { [model] in model!.config.activeProfile.secondaryBarStyle }
+    groupStripModel = SecondaryBarModel(
+      store: store,
+      activator: activator,
+      settings: { [model] in (model!.config.secondaryBar, model!.config.notch) },
+      screen: { BarScreens.main() }
+    )
+    groupStripModel.style = { [model] in model!.config.activeProfile.secondaryBarStyle }
+    groupStrip = SecondaryBarController(
+      model: groupStripModel,
+      images: images,
+      placement: { .underIcon },
+      iconAnchorX: { [weak self] in self?.groupAnchorX },
+      refreshItems: { [store, images] in
+        store!.refresh()
+        await images!.refresh(store!.items)
+      }
+    )
+    ownItems.onGroupClicked = { [weak self] group in self?.showGroup(group) }
     pointerReveal = PointerRevealController(
       onReveal: { [weak self] in self?.hoverRevealed() },
       onInteraction: { [weak self] began in self?.reveal.send(began ? .interactionBegan : .interactionEnded) },
@@ -189,6 +213,31 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
       }
       .store(in: &subscriptions)
+    model.$config
+      .map { $0.activeProfile.menuBarStyle }
+      .removeDuplicates()
+      .sink { [weak self] style in
+        guard let self else { return }
+        self.overlay.update(style: style, bars: self.store.bars)
+      }
+      .store(in: &subscriptions)
+    store.$bars
+      .dropFirst()
+      .sink { [weak self] bars in
+        guard let self else { return }
+        self.overlay.update(style: self.model.config.activeProfile.menuBarStyle, bars: bars)
+      }
+      .store(in: &subscriptions)
+    model.$config
+      .map(\.spacers)
+      .removeDuplicates()
+      .sink { [weak self] spacers in self?.ownItems.sync(spacers: spacers) }
+      .store(in: &subscriptions)
+    model.$config
+      .map(\.groups)
+      .removeDuplicates()
+      .sink { [weak self] groups in self?.ownItems.sync(groups: groups) }
+      .store(in: &subscriptions)
     model.$grantedPermissions
       .removeDuplicates()
       .sink { [weak self] _ in self?.store.scheduleRefresh() }
@@ -201,7 +250,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       }
       .store(in: &subscriptions)
     NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-      .sink { [weak self] _ in self?.dividers.displaysChanged() }
+      .sink { [weak self] _ in
+        self?.dividers.displaysChanged()
+        self?.overlay.screensChanged()
+      }
       .store(in: &subscriptions)
   }
 
@@ -229,6 +281,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     } else {
       reveal.send(.showHidden)
     }
+  }
+
+  private func showGroup(_ group: ItemGroup) {
+    store.refresh()
+    let key = "group.\(group.id.uuidString)"
+    groupAnchorX = store.items.first { $0.id.key == key }?.frame.maxX ?? BarScreens.pointerLocation.x
+    groupStripModel.restrictTo = group.members
+    groupStrip.toggle()
   }
 
   private func showCommandBar() {
@@ -315,6 +375,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       {
         switchProfile(profile.id)
       }
+    case "appearance":
+      // Verification aid: forces Bareto's own windows light or dark without touching the system setting.
+      switch query.first(where: { $0.name == "mode" })?.value {
+      case "light": NSApp.appearance = NSAppearance(named: .aqua)
+      case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+      default: NSApp.appearance = nil
+      }
+    case "style":
+      if let kind = query.first(where: { $0.name == "kind" })?.value.flatMap(BarStyleKind.init(rawValue:)) {
+        model.config.activeProfile.menuBarStyle.kind = kind
+      }
     case "command-bar":
       showCommandBar()
     case "secondary-bar":
@@ -359,7 +430,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       },
       effectiveProfile: model.config.profiles.first { $0.id == automation.effectiveProfileID }?.name,
       facts: Diagnostics.describe(factsMonitor.current()),
-      runningFactSources: factsMonitor.runningKinds.map { "\($0)" }.sorted()
+      runningFactSources: factsMonitor.runningKinds.map { "\($0)" }.sorted(),
+      styleKind: model.config.activeProfile.menuBarStyle.kind.rawValue,
+      overlayWindows: overlay.windowCount,
+      spacerItems: ownItems.counts.spacers,
+      groupItems: ownItems.counts.groups,
+      systemSpacing: SpacingController(defaults: SystemHostDefaults()).current?.rawValue ?? "custom"
     )
   }
 }

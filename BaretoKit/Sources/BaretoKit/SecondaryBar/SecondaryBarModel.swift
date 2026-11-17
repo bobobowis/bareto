@@ -12,6 +12,9 @@ public final class SecondaryBarModel: ObservableObject {
   private let settings: () -> (bar: SecondaryBarSettings, notch: NotchSettings)
   private let screen: () -> BarScreen?
   public var onDismiss: (() -> Void)?
+  /// When set, the bar lists exactly these items: this is how a group shows its members.
+  public var restrictTo: [MenuItemID]?
+  public var style: () -> BarStyle = { BarStyle(kind: .glass, cornerRadius: 12) }
 
   public init(
     store: MenuBarItemStore,
@@ -29,6 +32,11 @@ public final class SecondaryBarModel: ObservableObject {
 
   /// Rebuilds the list in bar order: always hidden, hidden, then shown items the notch covers.
   public func reload() {
+    if let restrictTo {
+      items = restrictTo.compactMap { id in store.items.first { $0.id == id } }
+      selectedIndex = min(selectedIndex, max(items.count - 1, 0))
+      return
+    }
     let current = settings()
     var list: [MenuBarItem] = []
     if current.bar.includeAlwaysHidden { list += store.sections.alwaysHidden }
@@ -36,7 +44,7 @@ public final class SecondaryBarModel: ObservableObject {
     if current.notch.showBlockedInSecondaryBar, let screen = screen() {
       list += NotchGeometry.blockedItems(store.sections.shown, on: screen)
     }
-    items = list.filter { $0.baretoKind == nil || $0.baretoKind == .widget }
+    items = list.filter { $0.baretoKind == nil || $0.baretoKind == .widget || $0.baretoKind == .group }
     selectedIndex = min(selectedIndex, max(items.count - 1, 0))
   }
 

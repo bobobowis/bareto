@@ -21,6 +21,7 @@ public enum BaretoItemKind: String, Codable, Sendable {
   case alwaysHiddenDivider
   case filler
   case spacer
+  case group
   case widget
 }
 
@@ -78,6 +79,8 @@ public enum BaretoItems {
         .filler
       } else if key.hasPrefix("spacer.") {
         .spacer
+      } else if key.hasPrefix("group.") {
+        .group
       } else if key.hasPrefix("widget.") {
         .widget
       } else {

@@ -55,6 +55,11 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var effectiveProfile: String?
     public var facts: [String: String]
     public var runningFactSources: [String]
+    public var styleKind: String
+    public var overlayWindows: Int
+    public var spacerItems: Int
+    public var groupItems: Int
+    public var systemSpacing: String
   }
 }
 

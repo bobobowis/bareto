@@ -89,6 +89,8 @@ struct SettingsView: View {
     case .layout: LayoutPane()
     case .secondaryBar: SecondaryBarPane()
     case .commandBar: CommandBarPane()
+    case .appearance: AppearancePane()
+    case .spacing: SpacingPane()
     case .profiles: ProfilesPane()
     case .triggers: TriggersPane()
     case .notch: NotchPane()

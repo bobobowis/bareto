@@ -181,8 +181,42 @@ struct SecondaryBarView: View {
     }
     .padding(6)
     .frame(minHeight: 36)
-    .modifier(GlassBackground(cornerRadius: 12))
+    .modifier(StyledPanelBackground(style: model.style()))
     .padding(6)
+  }
+}
+
+/// The Secondary Bar's own theme, independent of the menu bar's.
+struct StyledPanelBackground: ViewModifier {
+  let style: BarStyle
+  @Environment(\.colorScheme) private var colorScheme
+
+  func body(content: Content) -> some View {
+    let radius = style.cornerRadius > 0 ? style.cornerRadius : 12
+    let outline = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let colors = style.colors(dark: colorScheme == .dark)
+    Group {
+      switch style.kind {
+      case .solid:
+        content.background(Color(colors.tint), in: outline)
+      case .gradient:
+        content.background(
+          LinearGradient(
+            colors: [Color(colors.tint), Color(colors.secondary)], startPoint: .leading, endPoint: .trailing),
+          in: outline
+        )
+      case .outline:
+        content.background(.regularMaterial, in: outline)
+      case .glass, .pills, .none:
+        content.modifier(GlassBackground(cornerRadius: radius))
+      }
+    }
+    .overlay {
+      if style.borderWidth > 0 || style.kind == .outline {
+        outline.strokeBorder(Color(colors.border), lineWidth: max(style.borderWidth, 1))
+      }
+    }
+    .shadow(color: .black.opacity(style.shadow ? 0.3 : 0), radius: style.shadow ? 4 : 0, y: style.shadow ? 2 : 0)
   }
 }
 

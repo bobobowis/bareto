@@ -87,6 +87,26 @@ import Testing
     #expect(config.profilePairings.isEmpty)
   }
 
+  @Test func versionFourProfilesGainStylesAndSpacing() throws {
+    var json = try #require(
+      JSONSerialization.jsonObject(with: FileConfigStore.encode(AppConfig())) as? ConfigJSON)
+    json["schemaVersion"] = 4
+    json.removeValue(forKey: "spacers")
+    json.removeValue(forKey: "groups")
+    var profiles = try #require(json["profiles"] as? [ConfigJSON])
+    for key in ["menuBarStyle", "secondaryBarStyle", "spacing"] { profiles[0].removeValue(forKey: key) }
+    profiles[0]["name"] = "Mine"
+    json["profiles"] = profiles
+    let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
+    #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
+    #expect(config.profiles[0].name == "Mine")
+    #expect(config.profiles[0].menuBarStyle.kind == .none)
+    #expect(config.profiles[0].secondaryBarStyle.kind == .glass)
+    #expect(config.profiles[0].spacing == .standard)
+    #expect(config.spacers.isEmpty)
+    #expect(config.groups.isEmpty)
+  }
+
   @Test func everyVersionBelowCurrentHasAMigration() {
     for version in 0..<AppConfig.currentSchemaVersion {
       #expect(ConfigMigrations.all.contains { $0.fromVersion == version }, "no migration from v\(version)")
@@ -117,6 +137,10 @@ import Testing
         name: "Unplugged", conditions: [.battery(.onBattery), .schedule(Schedule())],
         actions: [.show([item]), .profile(AppConfig.defaultProfileID)])
     ]
+    config.activeProfile.menuBarStyle = BarStyle(kind: .gradient, borderWidth: 1, cornerRadius: 9, inset: true)
+    config.activeProfile.spacing = .tiny
+    config.spacers = [SpacerItem(width: 24, label: "🔥", symbol: "bolt")]
+    config.groups = [ItemGroup(name: "Cloud", members: [item])]
     config.profilePairings = [
       ProfilePairing(
         signature: DisplaySignature([DisplayDescriptor(width: 1512, height: 982, isBuiltIn: true)]),
