@@ -51,6 +51,10 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var commandBarResults: Int
     public var clipboardRunning: Bool
     public var clipboardEntries: Int
+    public var activeTriggers: [String]
+    public var effectiveProfile: String?
+    public var facts: [String: String]
+    public var runningFactSources: [String]
   }
 }
 
@@ -158,6 +162,24 @@ public enum Diagnostics {
       let file = view.bounds.width < 80 ? "\(name)-\(index).png" : "\(name).png"
       try? png.write(to: directory.appendingPathComponent(file), options: .atomic)
     }
+  }
+
+  public static func describe(_ facts: SystemFacts) -> [String: String] {
+    [
+      "onBattery": "\(facts.onBattery)",
+      "isCharging": "\(facts.isCharging)",
+      "batteryPercent": facts.batteryPercent.map(String.init) ?? "unknown",
+      "ssid": facts.ssid == nil ? "unreadable or off" : "readable",
+      "frontmostApp": facts.frontmostApp ?? "none",
+      "runningApps": "\(facts.runningApps.count)",
+      "microphoneInUse": "\(facts.microphoneInUse)",
+      "cameraInUse": "\(facts.cameraInUse)",
+      "focusOn": "\(facts.focusOn)",
+      "weekday": "\(facts.weekday)",
+      "minuteOfDay": "\(facts.minuteOfDay)",
+      "displays": facts.displaySignature.summary,
+      "passingScripts": "\(facts.passingScripts.count)",
+    ]
   }
 
   private static func array(_ rect: CGRect) -> [Double] {

@@ -17,6 +17,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var secondaryBar: SecondaryBarController!
   private var pointerReveal: PointerRevealController!
   private var clipboard: ClipboardHistory!
+  private let focusSource = FocusFactSource()
+  private var factsMonitor: FactsMonitor!
+  private var automation: AutomationCoordinator!
   private var commandBarModel: CommandBarModel!
   private var commandBar: CommandBarController!
   private let hotkeys = HotkeyCenter()
@@ -101,10 +104,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     commandBar = CommandBarController(model: commandBarModel)
 
+    factsMonitor = FactsMonitor.live(focus: focusSource)
+    automation = AutomationCoordinator(model: model, facts: factsMonitor) { [weak self] layout in
+      await self?.applyAutomatedLayout(layout)
+    }
+
     registerHotkeys()
     makeWindows()
     observe()
 
+    automation.start()
     store.startObserving()
     store.scheduleRefresh(after: .seconds(1))
 
@@ -123,6 +132,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       Task { _ = await self?.activator.activate(id) }
     }
     hotkeys.registerSavedItemHotkeys()
+    hotkeys.onProfileHotkey = { [weak self] id in self?.switchProfile(id) }
+    model.config.profiles.forEach { hotkeys.registerProfile($0.id) }
     hotkeys.register(.swapSections) { [weak self] in
       Task { await self?.notch.swapShownAndHidden() }
     }
@@ -130,7 +141,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func makeWindows() {
     settingsWindow = SettingsWindowController {
-      [model, store, reveal, layoutEditor, images, notch, clipboard, hotkeys] view in
+      [model, store, reveal, layoutEditor, images, notch, clipboard, hotkeys, automation] view in
       AnyView(
         view
           .environmentObject(model!)
@@ -141,6 +152,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
           .environmentObject(notch!)
           .environmentObject(clipboard!)
           .environmentObject(hotkeys)
+          .environmentObject(automation!)
       )
     }
     onboardingWindow = OnboardingWindowController(model: model)
@@ -225,9 +237,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func switchProfile(_ id: UUID) {
-    guard let profile = model.config.profiles.first(where: { $0.id == id }) else { return }
+    guard model.config.profiles.contains(where: { $0.id == id }) else { return }
     model.config.activeProfileID = id
-    Task { await layoutEditor.apply(profile.layout) }
+    automation.invalidate()
+    automation.scheduleEvaluation()
+  }
+
+  /// Applies a layout that profiles or triggers asked for. Unlike a manual edit it is not saved
+  /// back into the profile: a trigger's temporary change must not become the profile.
+  private func applyAutomatedLayout(_ layout: BarLayout) async {
+    guard model.hasRequiredPermissions else { return }
+    store.refresh()
+    guard layout != BarLayout(store.sections) else { return }
+    let result = await coordinator.apply(layout, newItemPlacement: model.config.general.newItemPlacement)
+    if !result.failed.isEmpty {
+      Log.automation.error("Automation could not move \(result.failed.count) item(s)")
+    }
+    store.refresh()
   }
 
   private func perform(_ action: CommandBarAction) {
@@ -281,6 +307,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       reveal.send(.hideAll)
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
+    case "focus":
+      focusSource.set(query.first { $0.name == "on" }?.value != "0")
+    case "profile":
+      if let name = query.first(where: { $0.name == "name" })?.value,
+        let profile = model.config.profiles.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
+      {
+        switchProfile(profile.id)
+      }
     case "command-bar":
       showCommandBar()
     case "secondary-bar":
@@ -319,7 +353,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       commandBarVisible: commandBar.isVisible,
       commandBarResults: commandBarModel.results.count,
       clipboardRunning: clipboard.isRunning,
-      clipboardEntries: clipboard.entries.count
+      clipboardEntries: clipboard.entries.count,
+      activeTriggers: automation.activeTriggers.compactMap { id in
+        model.config.triggers.first { $0.id == id }?.name
+      },
+      effectiveProfile: model.config.profiles.first { $0.id == automation.effectiveProfileID }?.name,
+      facts: Diagnostics.describe(factsMonitor.current()),
+      runningFactSources: factsMonitor.runningKinds.map { "\($0)" }.sorted()
     )
   }
 }

@@ -8,6 +8,11 @@ extension KeyboardShortcuts.Name {
   static let swapSections = Self("swapSections")
   static let toggleCommandBar = Self("toggleCommandBar")
 
+  static let profilePrefix = "profile."
+
+  /// The hotkey that switches to one profile.
+  static func profile(_ id: UUID) -> Self { Self("\(profilePrefix)\(id.uuidString)") }
+
   static let itemPrefix = "item."
 
   /// The hotkey that shows and opens one menu bar item.
@@ -32,6 +37,14 @@ final class HotkeyCenter: ObservableObject {
     KeyboardShortcuts.onKeyUp(for: name) {
       MainActor.assumeIsolated { action() }
     }
+  }
+
+  private var registeredProfiles: Set<UUID> = []
+  var onProfileHotkey: ((UUID) -> Void)?
+
+  func registerProfile(_ id: UUID) {
+    guard registeredProfiles.insert(id).inserted else { return }
+    register(.profile(id)) { [weak self] in self?.onProfileHotkey?(id) }
   }
 
   /// Makes the hotkey recorded for `id` (now or later) open that item.

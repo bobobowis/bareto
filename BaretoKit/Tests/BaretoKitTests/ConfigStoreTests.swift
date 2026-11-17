@@ -75,6 +75,18 @@ import Testing
     #expect(config.commandBar == CommandBarSettings())
   }
 
+  @Test func versionThreeGainsTriggersAndPairings() throws {
+    var json = try #require(
+      JSONSerialization.jsonObject(with: FileConfigStore.encode(AppConfig())) as? ConfigJSON)
+    json["schemaVersion"] = 3
+    json.removeValue(forKey: "triggers")
+    json.removeValue(forKey: "profilePairings")
+    let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
+    #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
+    #expect(config.triggers.isEmpty)
+    #expect(config.profilePairings.isEmpty)
+  }
+
   @Test func everyVersionBelowCurrentHasAMigration() {
     for version in 0..<AppConfig.currentSchemaVersion {
       #expect(ConfigMigrations.all.contains { $0.fromVersion == version }, "no migration from v\(version)")
@@ -100,6 +112,16 @@ import Testing
   @Test func defaultItemOptionsAreNotStored() {
     var config = AppConfig()
     let item = MenuItemID(bundleID: "com.example", key: "a")
+    config.triggers = [
+      Trigger(
+        name: "Unplugged", conditions: [.battery(.onBattery), .schedule(Schedule())],
+        actions: [.show([item]), .profile(AppConfig.defaultProfileID)])
+    ]
+    config.profilePairings = [
+      ProfilePairing(
+        signature: DisplaySignature([DisplayDescriptor(width: 1512, height: 982, isBuiltIn: true)]),
+        profileID: AppConfig.defaultProfileID)
+    ]
     config.setOptions(ItemOptions(id: item, showOnUpdate: true))
     #expect(config.options(for: item).showOnUpdate)
     config.setOptions(ItemOptions(id: item))

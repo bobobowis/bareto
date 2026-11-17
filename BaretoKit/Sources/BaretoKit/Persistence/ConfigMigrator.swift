@@ -51,7 +51,13 @@ public struct ConfigMigrator: Sendable {
 }
 
 public enum ConfigMigrations {
-  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3]
+  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4]
+
+  /// Version 4 adds triggers and display pairings for profiles.
+  static let v3ToV4 = ConfigMigration(fromVersion: 3) { json in
+    json["triggers"] = json["triggers"] ?? [Any]()
+    json["profilePairings"] = json["profilePairings"] ?? [Any]()
+  }
 
   /// Version 3 adds the Secondary Bar, notch and Command Bar settings.
   static let v2ToV3 = ConfigMigration(fromVersion: 2) { json in
