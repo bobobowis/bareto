@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleExecutable</key>
+  <string>Bareto</string>
+  <key>CFBundleIdentifier</key>
+  <string>dev.bareto.Bareto</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>Bareto</string>
+  <key>CFBundleDisplayName</key>
+  <string>Bareto</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>Bareto contributors</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Bareto runs the scripts you attach to widgets and triggers.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Bareto reads the current Wi-Fi network name and location for the triggers you set up.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Bareto reads the current Wi-Fi network name and location for the triggers you set up.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Bareto shows your next calendar event in a menu bar widget.</string>
+  <key>NSAppleScriptEnabled</key>
+  <true/>
+  <key>OSAScriptingDefinition</key>
+  <string>Bareto.sdef</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>dev.bareto.Bareto</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>bareto</string>
+      </array>
+    </dict>
+  </array>
+  <key>SUFeedURL</key>
+  <string>https://bareto.dev/appcast.xml</string>
+  <key>SUEnableAutomaticChecks</key>
+  <false/>
+</dict>
+</plist>

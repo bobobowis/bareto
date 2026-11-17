@@ -1,0 +1,71 @@
+import AppKit
+import SwiftUI
+
+/// Hosts a SwiftUI view in a regular window. An accessory app has no Dock icon, so every
+/// window has to activate the app itself or it opens behind whatever is frontmost.
+@MainActor
+class HostedWindowController<Content: View>: NSObject, NSWindowDelegate {
+  private var window: NSWindow?
+  private let title: String
+  private let size: NSSize
+  private let resizable: Bool
+  private let makeContent: () -> Content
+
+  var onClose: (() -> Void)?
+
+  init(title: String, size: NSSize, resizable: Bool, makeContent: @escaping () -> Content) {
+    self.title = title
+    self.size = size
+    self.resizable = resizable
+    self.makeContent = makeContent
+  }
+
+  var isVisible: Bool { window?.isVisible ?? false }
+
+  func show() {
+    if window == nil {
+      var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+      if resizable { style.insert(.resizable) }
+      let created = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size),
+        styleMask: style,
+        backing: .buffered,
+        defer: false
+      )
+      created.title = title
+      created.isReleasedWhenClosed = false
+      created.contentViewController = NSHostingController(rootView: makeContent())
+      created.setContentSize(size)
+      created.center()
+      created.delegate = self
+      window = created
+    }
+    NSApp.activate(ignoringOtherApps: true)
+    window?.makeKeyAndOrderFront(nil)
+  }
+
+  func close() { window?.close() }
+
+  func windowWillClose(_ notification: Notification) {
+    // Dropping the window releases the SwiftUI tree, so nothing keeps observing while closed.
+    window = nil
+    onClose?()
+  }
+}
+
+@MainActor
+final class SettingsWindowController {
+  private let controller: HostedWindowController<AnyView>
+
+  init(model: AppModel) {
+    controller = HostedWindowController(
+      title: "Bareto Settings",
+      size: NSSize(width: 860, height: 580),
+      resizable: true
+    ) {
+      AnyView(SettingsView().environmentObject(model))
+    }
+  }
+
+  func show() { controller.show() }
+}

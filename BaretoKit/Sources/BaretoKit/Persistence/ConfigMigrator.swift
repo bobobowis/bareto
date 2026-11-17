@@ -1,0 +1,75 @@
+import Foundation
+
+public enum ConfigError: Error, Equatable {
+  case malformed
+  case newerSchema(found: Int)
+  case missingMigration(from: Int)
+}
+
+public typealias ConfigJSON = [String: Any]
+
+/// One step that upgrades raw config JSON from `fromVersion` to `fromVersion + 1`.
+public struct ConfigMigration: Sendable {
+  public let fromVersion: Int
+  public let apply: @Sendable (inout ConfigJSON) -> Void
+
+  public init(fromVersion: Int, apply: @escaping @Sendable (inout ConfigJSON) -> Void) {
+    self.fromVersion = fromVersion
+    self.apply = apply
+  }
+}
+
+public struct ConfigMigrator: Sendable {
+  public let targetVersion: Int
+  public let migrations: [ConfigMigration]
+
+  public init(targetVersion: Int, migrations: [ConfigMigration]) {
+    self.targetVersion = targetVersion
+    self.migrations = migrations
+  }
+
+  public static let standard = ConfigMigrator(
+    targetVersion: AppConfig.currentSchemaVersion,
+    migrations: ConfigMigrations.all
+  )
+
+  /// Files written before versioning existed carry no `schemaVersion`; they count as version 0.
+  public func migrate(_ json: ConfigJSON) throws -> ConfigJSON {
+    var json = json
+    var version = json["schemaVersion"] as? Int ?? 0
+    guard version <= targetVersion else { throw ConfigError.newerSchema(found: version) }
+    while version < targetVersion {
+      guard let step = migrations.first(where: { $0.fromVersion == version }) else {
+        throw ConfigError.missingMigration(from: version)
+      }
+      step.apply(&json)
+      version += 1
+      json["schemaVersion"] = version
+    }
+    return json
+  }
+}
+
+public enum ConfigMigrations {
+  public static let all: [ConfigMigration] = [v0ToV1]
+
+  /// Version 0 was the pre-release flat layout: reveal options sat at the top level.
+  static let v0ToV1 = ConfigMigration(fromVersion: 0) { json in
+    var general = json["general"] as? ConfigJSON ?? [:]
+    let defaults = GeneralSettings()
+    let moved: [(String, Any)] = [
+      ("revealOnClick", defaults.revealOnClick),
+      ("revealOnHover", defaults.revealOnHover),
+      ("hoverDelay", defaults.hoverDelay),
+      ("revealOnScroll", defaults.revealOnScroll),
+      ("autoRehide", defaults.autoRehide),
+      ("autoRehideDelay", defaults.autoRehideDelay),
+      ("newItemPlacement", defaults.newItemPlacement.rawValue),
+    ]
+    for (key, fallback) in moved {
+      general[key] = json.removeValue(forKey: key) ?? general[key] ?? fallback
+    }
+    json["general"] = general
+    json["hasCompletedOnboarding"] = json["hasCompletedOnboarding"] ?? false
+  }
+}

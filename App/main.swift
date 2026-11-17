@@ -1,0 +1,3 @@
+import BaretoKit
+
+BaretoApp.run()

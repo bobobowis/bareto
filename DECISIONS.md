@@ -1,0 +1,69 @@
+# Decisions and departures from SPEC.md
+
+Newest last. Each entry: what, why, and what it costs.
+
+## D1. Two build paths: Xcode (intended) and a SwiftPM fallback (in use today)
+
+**Finding.** This Mac has no Xcode, only Command Line Tools 27.2. `xcodebuild` refuses to run.
+
+**Decision.** `make build|test|run|release` use `xcodegen` + `xcodebuild` when Xcode is present.
+Without it they fall back to `swift build` plus `scripts/clt-fallback/build.sh`, which assembles and
+signs `Bareto.app` by hand. All code lives in the `BaretoKit` Swift package so both paths compile the
+same sources; the app target is a three-line `main.swift` (`App/` for Xcode, mirrored in
+`BaretoKit/Sources/BaretoExec/` for the fallback).
+
+**Cost.** The Xcode path (`project.yml`, the `xcodebuild` lines in the Makefile) is written but
+**unverified** until Xcode is installed. The fallback needs three workarounds for gaps in the
+Command Line Tools:
+
+- No `PreviewsMacros` plugin, so KeyboardShortcuts (`#Preview` blocks) does not compile. A stub
+  compiler plugin (`scripts/clt-fallback/PreviewsMacrosStub.swift`) expands every preview to nothing.
+- The macOS 27 SDK turns SwiftUI's `@State` into a macro whose plugin is also missing. The fallback
+  compiles against the newest bundled pre-27 SDK (`MacOSX26.5.sdk`).
+- The Swift Testing macro plugin is outside the default plugin path; the fallback adds it.
+
+App Intents metadata is extracted by an Xcode build step, so Shortcuts/Siri integration (M8) can only
+be verified with an Xcode build.
+
+## D2. Swift Testing instead of XCTest
+
+Command Line Tools ship no XCTest. Swift Testing works on both build paths, so all tests use it.
+
+## D3. Self-signed "Bareto Dev" identity in its own keychain
+
+No Apple Development certificate exists on this Mac. `scripts/setup-signing.sh` creates a self-signed
+code-signing certificate in `~/Library/Keychains/bareto-dev.keychain-db` (a dedicated keychain with a
+throwaway password, so no keychain prompt ever appears and the login keychain is untouched). The
+designated requirement is `identifier "dev.bareto.Bareto" and certificate leaf = H"…"`, which is
+stable across rebuilds, so permission grants persist. `scripts/signing-identity.sh` prefers a real
+Apple Development identity when one appears.
+
+A self-signed certificate has no Team ID, so the hardened runtime's library validation refuses to
+load the bundled Sparkle framework. Self-signed builds therefore use `Resources/Bareto.dev.entitlements`,
+which adds `com.apple.security.cs.disable-library-validation`. Builds signed with a real team
+identity use `Resources/Bareto.entitlements` and keep library validation on.
+
+## D4. macOS 27 has no per-item status windows (changes SPEC §3.4 "Item discovery")
+
+**Finding (macOS 27.2, build 26B123).** `CGWindowListCopyWindowInfo` returns no windows at layer 25.
+The whole menu bar is one layer-24 window per display owned by a `MenuBarAgent` process (plus a
+`Window Server` "Menubar" window). Status items no longer have their own windows.
+
+**Consequence.** The window-list half of discovery in SPEC §3.4 cannot work here, and per-item
+screenshots by window ID (SPEC §2.12) cannot either. Discovery must go through the Accessibility API,
+and live images must be cropped from a capture of the menu bar by item frame. On macOS 14–26 the
+window list still works and stays as a second source behind the same protocol.
+
+## D5. Diagnostics hook for terminal verification
+
+Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a
+machine-readable snapshot: `open bareto://diagnose` makes the running app write
+`~/Library/Application Support/Bareto/diagnostics.json`; `Bareto --diagnose` prints the same for a
+fresh process. This is an addition to the spec, not a replacement for visual checks.
+
+## D6. Permission polling only while a permission screen is visible
+
+Screen Recording has no change notification. The onboarding and General panes poll once a second while
+visible and stop when closed. Accessibility changes also arrive through the
+`com.apple.accessibility.api` distributed notification. Nothing polls while the app idles, which keeps
+the "no polling loops" rule (the clipboard poll remains the only standing exception).
