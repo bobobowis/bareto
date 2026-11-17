@@ -88,6 +88,7 @@ struct SettingsView: View {
     case .general: GeneralPane()
     case .layout: LayoutPane()
     case .secondaryBar: SecondaryBarPane()
+    case .commandBar: CommandBarPane()
     case .notch: NotchPane()
     case .about: AboutPane()
     default: UnbuiltPane(pane: pane)

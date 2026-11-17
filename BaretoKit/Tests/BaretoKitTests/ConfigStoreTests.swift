@@ -128,8 +128,8 @@ import Testing
     config.general.newItemPlacement = .hidden
     let item = MenuItemID(bundleID: "com.example.sync", key: "status")
     config.activeProfile.layout.place(item, in: .hidden)
-    config.profiles.append(Profile(name: "Focus", hotkey: Hotkey(keyCode: 3, modifiers: 256)))
-    config.setOptions(ItemOptions(id: item, showOnUpdate: true, hotkey: Hotkey(keyCode: 1, modifiers: 4096)))
+    config.profiles.append(Profile(name: "Focus"))
+    config.setOptions(ItemOptions(id: item, showOnUpdate: true, showOnUpdateDuration: 8))
     try FileConfigStore(directory: directory).save(config)
     #expect(FileConfigStore(directory: directory).load() == config)
   }

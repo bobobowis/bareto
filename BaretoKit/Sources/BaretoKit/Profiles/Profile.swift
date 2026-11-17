@@ -1,16 +1,5 @@
 import Foundation
 
-/// A key combination, stored the way Carbon hot keys describe it.
-public struct Hotkey: Codable, Equatable, Hashable, Sendable {
-  public var keyCode: Int
-  public var modifiers: Int
-
-  public init(keyCode: Int, modifiers: Int) {
-    self.keyCode = keyCode
-    self.modifiers = modifiers
-  }
-}
-
 /// Which items sit in which section, each list in bar order (leftmost first).
 public struct BarLayout: Codable, Equatable, Sendable {
   public var shown: [MenuItemID]
@@ -77,13 +66,11 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
   public var id: UUID
   public var name: String
   public var layout: BarLayout
-  public var hotkey: Hotkey?
 
-  public init(id: UUID = UUID(), name: String, layout: BarLayout = BarLayout(), hotkey: Hotkey? = nil) {
+  public init(id: UUID = UUID(), name: String, layout: BarLayout = BarLayout()) {
     self.id = id
     self.name = name
     self.layout = layout
-    self.hotkey = hotkey
   }
 }
 
@@ -92,14 +79,12 @@ public struct ItemOptions: Codable, Equatable, Sendable {
   public var id: MenuItemID
   public var showOnUpdate: Bool
   public var showOnUpdateDuration: Double
-  public var hotkey: Hotkey?
 
-  public init(id: MenuItemID, showOnUpdate: Bool = false, showOnUpdateDuration: Double = 5, hotkey: Hotkey? = nil) {
+  public init(id: MenuItemID, showOnUpdate: Bool = false, showOnUpdateDuration: Double = 5) {
     self.id = id
     self.showOnUpdate = showOnUpdate
     self.showOnUpdateDuration = showOnUpdateDuration
-    self.hotkey = hotkey
   }
 
-  public var isDefault: Bool { !showOnUpdate && hotkey == nil }
+  public var isDefault: Bool { !showOnUpdate }
 }

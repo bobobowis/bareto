@@ -113,6 +113,19 @@ as slow as moving the items and depends on D8.
 Hover and scroll reveal need global pointer monitors. Movement is monitored only while a hover option
 is on or something is revealed; with the defaults an idle Bareto receives no pointer events at all.
 
+## D11. Clipboard history: text only, memory only, off by default (narrows SPEC §3.4)
+
+The spec stores text, images and files and makes encryption at rest optional. Bareto keeps text only,
+in memory only, and starts with the feature off. Nothing sensitive is ever written to disk, which
+removes the need for encryption, and the history is gone on quit. Content flagged with the
+nspasteboard.org concealed/transient markers is skipped. Images and files can be added later.
+
+## D12. Hotkeys are stored by KeyboardShortcuts, not in config.json (narrows SPEC §3.5)
+
+The spec's data model carries `hotkey` fields on items and profiles. KeyboardShortcuts already
+persists each recorded shortcut in UserDefaults, so the config does not duplicate them. Cost: an
+exported config file does not carry hotkeys.
+
 ## D5. Diagnostics hook for terminal verification
 
 Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a

@@ -47,6 +47,10 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var secondaryBarVisible: Bool
     public var secondaryBarFrame: [Double]?
     public var secondaryBarItems: [String]
+    public var commandBarVisible: Bool
+    public var commandBarResults: Int
+    public var clipboardRunning: Bool
+    public var clipboardEntries: Int
   }
 }
 

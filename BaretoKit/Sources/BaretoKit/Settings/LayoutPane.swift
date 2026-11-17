@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import SwiftUI
 
 struct LayoutPane: View {
@@ -143,6 +144,7 @@ struct ItemChip: View {
 /// Keyboard-reachable controls for the selected item: everything dragging can do, plus options.
 struct ItemInspector: View {
   @EnvironmentObject private var editor: LayoutEditorModel
+  @EnvironmentObject private var hotkeys: HotkeyCenter
   let item: MenuBarItem
 
   var body: some View {
@@ -171,6 +173,8 @@ struct ItemInspector: View {
             Button("Move Left") { Task { await editor.nudge(item.id, by: -1) } }
             Button("Move Right") { Task { await editor.nudge(item.id, by: 1) } }
           }
+          KeyboardShortcuts.Recorder("Hotkey to show and open", name: .item(item.id))
+            .onAppear { hotkeys.registerItem(item.id) }
           Toggle(
             "Show briefly when this item changes",
             isOn: Binding(

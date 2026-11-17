@@ -16,6 +16,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var secondaryBarModel: SecondaryBarModel!
   private var secondaryBar: SecondaryBarController!
   private var pointerReveal: PointerRevealController!
+  private var clipboard: ClipboardHistory!
+  private var commandBarModel: CommandBarModel!
+  private var commandBar: CommandBarController!
   private let hotkeys = HotkeyCenter()
   private var statusItem: AppStatusItemController!
   private var settingsWindow: SettingsWindowController!
@@ -81,6 +84,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       onPressOutsideBar: { [weak self] in self?.activator.endHold() }
     )
 
+    clipboard = ClipboardHistory(pasteboard: SystemPasteboard(), limit: model.config.commandBar.clipboardLimit)
+    commandBarModel = CommandBarModel(
+      store: store,
+      accessibility: environment.accessibility,
+      clipboard: clipboard,
+      profiles: { [model] in model!.config.profiles },
+      clipboardEnabled: { [model] in model!.config.commandBar.clipboardHistoryEnabled },
+      handlers: .init(
+        activateItem: { [activator] id in _ = await activator!.activate(id) },
+        switchProfile: { [weak self] id in self?.switchProfile(id) },
+        perform: { [weak self] action in self?.perform(action) },
+        paste: { KeyEvents.pasteIntoFrontmostApp() },
+        dismiss: {}
+      )
+    )
+    commandBar = CommandBarController(model: commandBarModel)
+
     registerHotkeys()
     makeWindows()
     observe()
@@ -98,13 +118,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     hotkeys.register(.toggleHidden) { [weak self] in self?.reveal.send(.toggleHidden) }
     hotkeys.register(.toggleAlwaysHidden) { [weak self] in self?.reveal.send(.toggleAlwaysHidden) }
     hotkeys.register(.toggleSecondaryBar) { [weak self] in self?.toggleSecondaryBar() }
+    hotkeys.register(.toggleCommandBar) { [weak self] in self?.showCommandBar() }
+    hotkeys.onItemHotkey = { [weak self] id in
+      Task { _ = await self?.activator.activate(id) }
+    }
+    hotkeys.registerSavedItemHotkeys()
     hotkeys.register(.swapSections) { [weak self] in
       Task { await self?.notch.swapShownAndHidden() }
     }
   }
 
   private func makeWindows() {
-    settingsWindow = SettingsWindowController { [model, store, reveal, layoutEditor, images, notch] view in
+    settingsWindow = SettingsWindowController {
+      [model, store, reveal, layoutEditor, images, notch, clipboard, hotkeys] view in
       AnyView(
         view
           .environmentObject(model!)
@@ -113,6 +139,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
           .environmentObject(layoutEditor!)
           .environmentObject(images!)
           .environmentObject(notch!)
+          .environmentObject(clipboard!)
+          .environmentObject(hotkeys)
       )
     }
     onboardingWindow = OnboardingWindowController(model: model)
@@ -135,6 +163,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       .map(\.secondaryBar)
       .removeDuplicates()
       .sink { [weak self] secondaryBar in self?.updatePointerMonitoring(secondaryBar: secondaryBar) }
+      .store(in: &subscriptions)
+    model.$config
+      .map(\.commandBar)
+      .removeDuplicates()
+      .sink { [weak self] settings in
+        guard let clipboard = self?.clipboard else { return }
+        clipboard.setLimit(settings.clipboardLimit)
+        if settings.clipboardHistoryEnabled {
+          clipboard.start()
+        } else {
+          clipboard.stop(clearing: true)
+        }
+      }
       .store(in: &subscriptions)
     model.$grantedPermissions
       .removeDuplicates()
@@ -175,6 +216,26 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       if !secondaryBar.isVisible { secondaryBar.show() }
     } else {
       reveal.send(.showHidden)
+    }
+  }
+
+  private func showCommandBar() {
+    store.refresh()
+    commandBar.toggle()
+  }
+
+  private func switchProfile(_ id: UUID) {
+    guard let profile = model.config.profiles.first(where: { $0.id == id }) else { return }
+    model.config.activeProfileID = id
+    Task { await layoutEditor.apply(profile.layout) }
+  }
+
+  private func perform(_ action: CommandBarAction) {
+    switch action {
+    case .toggleHidden: reveal.send(.toggleHidden)
+    case .toggleAlwaysHidden: reveal.send(.toggleAlwaysHidden)
+    case .toggleSecondaryBar: toggleSecondaryBar()
+    case .openSettings: settingsWindow.show()
     }
   }
 
@@ -220,6 +281,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       reveal.send(.hideAll)
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
+    case "command-bar":
+      showCommandBar()
     case "secondary-bar":
       toggleSecondaryBar()
     default:
@@ -252,7 +315,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       blocked: notch.blocked.map(\.id.description),
       secondaryBarVisible: secondaryBar.isVisible,
       secondaryBarFrame: secondaryBar.frame.map { [$0.minX, $0.minY, $0.width, $0.height] },
-      secondaryBarItems: secondaryBarModel.items.map(\.id.description)
+      secondaryBarItems: secondaryBarModel.items.map(\.id.description),
+      commandBarVisible: commandBar.isVisible,
+      commandBarResults: commandBarModel.results.count,
+      clipboardRunning: clipboard.isRunning,
+      clipboardEntries: clipboard.entries.count
     )
   }
 }
