@@ -1,45 +1,94 @@
 import AppKit
 
-/// Bareto's own icon in the menu bar.
+/// Bareto's own icon in the menu bar. A plain click reveals or hides the hidden section;
+/// a right-click or Control-click opens the menu.
 @MainActor
-final class AppStatusItemController: NSObject {
-  private let statusItem: NSStatusItem
-  private let onOpenSettings: () -> Void
-  private let onQuit: () -> Void
+final class AppStatusItemController: NSObject, NSMenuDelegate {
+  struct Actions {
+    var toggleHidden: () -> Void
+    var toggleAlwaysHidden: () -> Void
+    var openSettings: () -> Void
+    var quit: () -> Void
+  }
 
-  init(onOpenSettings: @escaping () -> Void, onQuit: @escaping () -> Void) {
-    self.onOpenSettings = onOpenSettings
-    self.onQuit = onQuit
+  private let statusItem: NSStatusItem
+  private let actions: Actions
+  private let revealOnClick: () -> Bool
+  private let revealState: () -> RevealState
+
+  init(actions: Actions, revealOnClick: @escaping () -> Bool, revealState: @escaping () -> RevealState) {
+    self.actions = actions
+    self.revealOnClick = revealOnClick
+    self.revealState = revealState
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     super.init()
-    statusItem.autosaveName = "dev.bareto.Bareto.icon"
+    statusItem.autosaveName = "\(BaretoItems.bundleID).\(BaretoItems.appIcon.key)"
     statusItem.behavior = []
     if let button = statusItem.button {
-      button.image = NSImage(
-        systemSymbolName: "rectangle.topthird.inset.filled",
-        accessibilityDescription: "Bareto"
-      )
+      button.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Bareto")
       button.image?.isTemplate = true
       button.toolTip = "Bareto"
+      button.setAccessibilityIdentifier(BaretoItems.appIcon.key)
+      button.target = self
+      button.action = #selector(clicked)
+      button.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
-    statusItem.menu = makeMenu()
   }
 
   var frameOnScreen: CGRect? { statusItem.button?.window?.frame }
 
+  @objc private func clicked() {
+    let event = NSApp.currentEvent
+    let wantsMenu =
+      event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true || !revealOnClick()
+    if wantsMenu {
+      showMenu()
+    } else {
+      actions.toggleHidden()
+    }
+  }
+
+  private func showMenu() {
+    // A status item with a permanent menu never calls its action, so the menu is attached
+    // only for the duration of this click.
+    let menu = makeMenu()
+    menu.delegate = self
+    statusItem.menu = menu
+    statusItem.button?.performClick(nil)
+  }
+
+  func menuDidClose(_ menu: NSMenu) { statusItem.menu = nil }
+
   private func makeMenu() -> NSMenu {
+    let state = revealState()
     let menu = NSMenu()
-    let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-    settings.target = self
-    menu.addItem(settings)
+    menu.addItem(
+      item(state.hiddenShown ? "Hide Hidden Items" : "Show Hidden Items", #selector(toggleHidden))
+    )
+    menu.addItem(
+      item(
+        state.alwaysHiddenShown ? "Hide Always-Hidden Items" : "Show Always-Hidden Items",
+        #selector(toggleAlwaysHidden)
+      )
+    )
     menu.addItem(.separator())
-    let quit = NSMenuItem(title: "Quit Bareto", action: #selector(quit), keyEquivalent: "q")
-    quit.target = self
-    menu.addItem(quit)
+    menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+    menu.addItem(.separator())
+    menu.addItem(item("Quit Bareto", #selector(quit), key: "q"))
     return menu
   }
 
-  @objc private func openSettings() { onOpenSettings() }
+  private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+    item.target = self
+    return item
+  }
 
-  @objc private func quit() { onQuit() }
+  @objc private func toggleHidden() { actions.toggleHidden() }
+
+  @objc private func toggleAlwaysHidden() { actions.toggleAlwaysHidden() }
+
+  @objc private func openSettings() { actions.openSettings() }
+
+  @objc private func quit() { actions.quit() }
 }

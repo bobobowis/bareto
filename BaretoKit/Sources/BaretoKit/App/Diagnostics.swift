@@ -23,7 +23,27 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
   public var hasCompletedOnboarding: Bool
   public var statusItemFrame: [Double]?
   public var screens: [Screen]
-  public var extra: [String: String]
+  public var menuBar: MenuBar?
+
+  public struct Item: Codable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var x: Double
+    public var width: Double
+    public var onScreen: Bool
+  }
+
+  public struct MenuBar: Codable, Equatable, Sendable {
+    public var strategy: String
+    public var reveal: RevealState
+    public var hiddenDividerLength: Double
+    public var alwaysHiddenDividerLength: Double
+    public var barCount: Int
+    public var order: [String]
+    public var shown: [Item]
+    public var hidden: [Item]
+    public var alwaysHidden: [Item]
+  }
 }
 
 @MainActor
@@ -35,7 +55,7 @@ public enum Diagnostics {
   public static func snapshot(
     model: AppModel,
     statusItemFrame: CGRect?,
-    extra: [String: String] = [:]
+    menuBar: DiagnosticsSnapshot.MenuBar? = nil
   ) -> DiagnosticsSnapshot {
     let info = Bundle.main.infoDictionary ?? [:]
     let permissions = Dictionary(
@@ -62,8 +82,35 @@ public enum Diagnostics {
           isMain: $0 == NSScreen.main
         )
       },
-      extra: extra
+      menuBar: menuBar
     )
+  }
+
+  /// Dumps the raw accessibility trees the menu bar is read from, for working out how a new
+  /// macOS version lays them out. Written next to the diagnostics file.
+  public static func writeAccessibilityDump(environment: AppEnvironment) {
+    struct Dump: Codable {
+      var agent: AXSnapshot?
+      var extras: [String: AXSnapshot]
+    }
+    let apps = environment.runningApps.apps()
+    var dump = Dump(agent: nil, extras: [:])
+    if let agent = apps.first(where: { $0.bundleID == MenuBarTreeParser.agentBundleID }) {
+      dump.agent = environment.accessibility.snapshot(pid: agent.pid, root: .application, maxDepth: 8)
+    }
+    for app in apps {
+      if let extras = environment.accessibility.snapshot(pid: app.pid, root: .extrasMenuBar, maxDepth: 2) {
+        dump.extras["\(app.bundleID) (\(app.pid))"] = extras
+      }
+    }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    let url = outputURL.deletingLastPathComponent().appendingPathComponent("ax-dump.json")
+    do {
+      try encoder.encode(dump).write(to: url, options: .atomic)
+    } catch {
+      Log.app.error("Accessibility dump failed: \(String(describing: error))")
+    }
   }
 
   public static func json(_ snapshot: DiagnosticsSnapshot) -> String {

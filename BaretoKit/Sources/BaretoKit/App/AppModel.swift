@@ -6,22 +6,30 @@ public struct AppEnvironment {
   public var configStore: any ConfigPersisting
   public var permissions: any PermissionsProviding
   public var loginItem: any LoginItemControlling
+  public var accessibility: any AccessibilityReading
+  public var runningApps: any RunningAppsProviding
 
   public init(
     configStore: any ConfigPersisting,
     permissions: any PermissionsProviding,
-    loginItem: any LoginItemControlling
+    loginItem: any LoginItemControlling,
+    accessibility: any AccessibilityReading = FakeAccessibility(),
+    runningApps: any RunningAppsProviding = FakeRunningApps()
   ) {
     self.configStore = configStore
     self.permissions = permissions
     self.loginItem = loginItem
+    self.accessibility = accessibility
+    self.runningApps = runningApps
   }
 
   public static func live() -> AppEnvironment {
     AppEnvironment(
       configStore: FileConfigStore(directory: FileConfigStore.defaultDirectory()),
       permissions: SystemPermissions(),
-      loginItem: SystemLoginItem()
+      loginItem: SystemLoginItem(),
+      accessibility: SystemAccessibility(),
+      runningApps: SystemRunningApps()
     )
   }
 }

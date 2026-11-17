@@ -54,6 +54,38 @@ screenshots by window ID (SPEC §2.12) cannot either. Discovery must go through 
 and live images must be cropped from a capture of the menu bar by item frame. On macOS 14–26 the
 window list still works and stays as a second source behind the same protocol.
 
+**Measured here.** A status item's in-process window is only a placeholder on macOS 27: four test
+items all reported the same right edge (x = 907) whatever their order, and widening one to 10 000 pt
+moved none of the others. Real positions can only be read through Accessibility or a screen capture.
+
+## D7. Hiding on macOS 27 works by overflow, not by pushing off-screen (changes SPEC §3.4 "Hide/reveal")
+
+**Finding.** The "divider of length 10 000" technique does nothing on macOS 27. Reports from other
+menu bar managers that have already adapted (Hidden Bar PR #400, IceMelt PR #46 and issue #47) agree on
+the new rules; they are recorded here as *reported, not yet reproduced on this Mac* because reproducing
+them needs the Accessibility grant:
+
+- `MenuBarAgent` discards a status item whose width reaches half the display width
+  (on a 1728 pt display 848 pt hides, 849 pt does not: 848 + 16 = 1728 / 2).
+- Items that no longer fit move into the system's own `«` overflow chevron, leading (left) side
+  first: the first item that does not fit and everything left of it overflow together.
+- A divider only displaces its neighbours when it grows in small steps (10–40 pt work, 100 pt does not).
+- One status item has one length on every display, while the limit is per display.
+
+**Decision.** Two hiding strategies behind one protocol (`HidingStrategy`, `SectionDividing`):
+
+- `pushOffScreen` (macOS 14–26): the spec's technique, length 10 000. **Cannot be tested on this Mac.**
+- `overflow` (macOS 27+): the hidden divider widens to `narrowest display width / 2 − 16`, in 40 pt
+  steps one frame apart, so the items left of it stop fitting and overflow. Revealing narrows it to
+  12 pt in a single step, which keeps reveal fast.
+
+**Cost.** On macOS 27 a "hidden" item is not gone: it sits in the system `«` menu. On wide displays
+with few items one capped divider may not cover the free room; extra filler items
+(`DividerLengthPlanner.fillersNeeded`) are planned for that once real measurements are possible.
+
+Sources: https://github.com/dwarvesf/hidden/pull/400, https://github.com/pnikolaidis/icemelt/pull/46,
+https://github.com/pnikolaidis/icemelt/issues/47.
+
 ## D5. Diagnostics hook for terminal verification
 
 Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a

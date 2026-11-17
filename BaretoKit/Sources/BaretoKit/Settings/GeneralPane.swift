@@ -1,3 +1,4 @@
+import KeyboardShortcuts
 import SwiftUI
 
 struct GeneralPane: View {
@@ -10,6 +11,30 @@ struct GeneralPane: View {
           "Launch Bareto at login",
           isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) })
         )
+      }
+      Section("Revealing hidden items") {
+        Toggle("Click the Bareto icon to show or hide", isOn: $model.config.general.revealOnClick)
+        KeyboardShortcuts.Recorder("Show or hide hidden items", name: .toggleHidden)
+        KeyboardShortcuts.Recorder("Show or hide always-hidden items", name: .toggleAlwaysHidden)
+        Toggle("Hide again automatically", isOn: $model.config.general.autoRehide)
+        if model.config.general.autoRehide {
+          LabeledContent("Hide after") {
+            HStack {
+              Slider(value: $model.config.general.autoRehideDelay, in: 2...60, step: 1)
+                .frame(width: 180)
+                .accessibilityLabel("Seconds before hiding again")
+              Text("\(Int(model.config.general.autoRehideDelay)) s")
+                .monospacedDigit()
+                .frame(width: 36, alignment: .trailing)
+            }
+          }
+        }
+      }
+      Section("New items") {
+        Picker("Items that appear for the first time go to", selection: $model.config.general.newItemPlacement) {
+          Text("Shown").tag(MenuBarSection.shown)
+          Text("Hidden").tag(MenuBarSection.hidden)
+        }
       }
       Section("Permissions") {
         ForEach(Permission.allCases) { permission in

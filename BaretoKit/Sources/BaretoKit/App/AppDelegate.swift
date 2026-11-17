@@ -1,24 +1,66 @@
 import AppKit
+import Combine
 
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var model: AppModel!
+  private var store: MenuBarItemStore!
+  private var dividers: StatusItemDividers!
+  private var reveal: RevealController!
+  private var hotkeys: HotkeyCenter!
   private var statusItem: AppStatusItemController!
   private var settingsWindow: SettingsWindowController!
   private var onboardingWindow: OnboardingWindowController!
+  private var subscriptions: Set<AnyCancellable> = []
 
   public func applicationDidFinishLaunching(_ notification: Notification) {
-    model = AppModel(environment: .live())
-    settingsWindow = SettingsWindowController(model: model)
-    onboardingWindow = OnboardingWindowController(model: model)
-    statusItem = AppStatusItemController(
-      onOpenSettings: { [weak self] in self?.settingsWindow.show() },
-      onQuit: { NSApp.terminate(nil) }
+    let environment = AppEnvironment.live()
+    model = AppModel(environment: environment)
+    let strategy = HidingStrategy.forSystem(
+      majorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     )
+    store = MenuBarItemStore(
+      accessibility: environment.accessibility, apps: environment.runningApps, strategy: strategy)
+
+    // The icon is created first so that it ends up right of both dividers, in the shown section.
+    statusItem = AppStatusItemController(
+      actions: .init(
+        toggleHidden: { [weak self] in self?.reveal.send(.toggleHidden) },
+        toggleAlwaysHidden: { [weak self] in self?.reveal.send(.toggleAlwaysHidden) },
+        openSettings: { [weak self] in self?.settingsWindow.show() },
+        quit: { NSApp.terminate(nil) }
+      ),
+      revealOnClick: { [weak self] in self?.model.config.general.revealOnClick ?? true },
+      revealState: { [weak self] in self?.reveal.state ?? .collapsed }
+    )
+    dividers = StatusItemDividers(strategy: strategy)
+    reveal = RevealController(dividers: dividers, timer: SystemRehideTimer(), settings: model.config.general)
+    reveal.onStateChange = { [weak self] _ in self?.store.scheduleRefresh() }
+    hotkeys = HotkeyCenter(reveal: reveal)
+
+    settingsWindow = SettingsWindowController(model: model, store: store, reveal: reveal)
+    onboardingWindow = OnboardingWindowController(model: model)
+
+    model.$config
+      .map(\.general)
+      .removeDuplicates()
+      .sink { [weak self] general in self?.reveal.update(settings: general) }
+      .store(in: &subscriptions)
+    model.$grantedPermissions
+      .removeDuplicates()
+      .sink { [weak self] _ in self?.store.scheduleRefresh() }
+      .store(in: &subscriptions)
+    NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+      .sink { [weak self] _ in self?.dividers.displaysChanged() }
+      .store(in: &subscriptions)
+
+    store.startObserving()
+    store.scheduleRefresh(after: .seconds(1))
+
     if !model.config.hasCompletedOnboarding || !model.hasRequiredPermissions {
       onboardingWindow.show()
     }
-    Log.app.info("Bareto launched")
+    Log.app.info("Bareto launched, hiding strategy \(strategy.rawValue, privacy: .public)")
   }
 
   public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -32,14 +74,55 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
   private func handle(_ url: URL) {
     guard url.scheme == "bareto" else { return }
+    let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     switch url.host {
     case "diagnose":
-      let snapshot = Diagnostics.snapshot(model: model, statusItemFrame: statusItem.frameOnScreen)
-      Diagnostics.write(snapshot)
+      store.refresh()
+      Diagnostics.write(
+        Diagnostics.snapshot(
+          model: model,
+          statusItemFrame: statusItem.frameOnScreen,
+          menuBar: menuBarDiagnostics()
+        )
+      )
+      if query.contains(where: { $0.name == "ax" }) {
+        Diagnostics.writeAccessibilityDump(environment: model.environment)
+      }
     case "settings":
       settingsWindow.show()
+    case "toggle":
+      reveal.send(.toggleHidden)
+    case "reveal":
+      reveal.send(query.contains { $0.name == "all" } ? .toggleAlwaysHidden : .showHidden)
+    case "hide":
+      reveal.send(.hideAll)
     default:
       Log.app.error("Unhandled URL: \(url.absoluteString, privacy: .public)")
     }
+  }
+
+  private func menuBarDiagnostics() -> DiagnosticsSnapshot.MenuBar {
+    func describe(_ items: [MenuBarItem]) -> [DiagnosticsSnapshot.Item] {
+      items.map {
+        DiagnosticsSnapshot.Item(
+          id: $0.id.description,
+          title: $0.title,
+          x: $0.frame.minX,
+          width: $0.frame.width,
+          onScreen: $0.isOnScreen
+        )
+      }
+    }
+    return DiagnosticsSnapshot.MenuBar(
+      strategy: store.strategy.rawValue,
+      reveal: reveal.state,
+      hiddenDividerLength: dividers.lengths.hidden,
+      alwaysHiddenDividerLength: dividers.lengths.alwaysHidden,
+      barCount: store.bars.count,
+      order: store.items.map(\.id.description),
+      shown: describe(store.sections.shown),
+      hidden: describe(store.sections.hidden),
+      alwaysHidden: describe(store.sections.alwaysHidden)
+    )
   }
 }

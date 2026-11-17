@@ -57,13 +57,18 @@ class HostedWindowController<Content: View>: NSObject, NSWindowDelegate {
 final class SettingsWindowController {
   private let controller: HostedWindowController<AnyView>
 
-  init(model: AppModel) {
+  init(model: AppModel, store: MenuBarItemStore, reveal: RevealController) {
     controller = HostedWindowController(
       title: "Bareto Settings",
       size: NSSize(width: 860, height: 580),
       resizable: true
     ) {
-      AnyView(SettingsView().environmentObject(model))
+      AnyView(
+        SettingsView()
+          .environmentObject(model)
+          .environmentObject(store)
+          .environmentObject(reveal)
+      )
     }
   }
 

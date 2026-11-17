@@ -80,6 +80,7 @@ struct SettingsView: View {
   private func detail(for pane: SettingsPane) -> some View {
     switch pane {
     case .general: GeneralPane()
+    case .layout: LayoutPane()
     case .about: AboutPane()
     default: UnbuiltPane(pane: pane)
     }
