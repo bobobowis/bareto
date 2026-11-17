@@ -45,6 +45,18 @@ public final class MenuBarItemStore: ObservableObject {
     lastRefresh = Date()
   }
 
+  /// Where to send an accessibility action for `item`. On macOS 27 items live in the agent's
+  /// tree; before that, in the owning app's extras menu bar.
+  public func pressTarget(for item: MenuBarItem) -> (pid: Int32, root: AXRoot, path: [Int]) {
+    switch strategy {
+    case .overflow:
+      let agent = apps.apps().first { $0.bundleID == MenuBarTreeParser.agentBundleID }
+      return (agent?.pid ?? item.pid, .application, item.path)
+    case .pushOffScreen:
+      return (item.pid, .extrasMenuBar, item.path)
+    }
+  }
+
   /// Coalesces bursts of system notifications (an app launching posts several) into one read.
   public func scheduleRefresh(after delay: Duration = .milliseconds(400)) {
     pendingRefresh?.cancel()

@@ -43,6 +43,10 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var shown: [Item]
     public var hidden: [Item]
     public var alwaysHidden: [Item]
+    public var blocked: [String]
+    public var secondaryBarVisible: Bool
+    public var secondaryBarFrame: [Double]?
+    public var secondaryBarItems: [String]
   }
 }
 
@@ -129,6 +133,26 @@ public enum Diagnostics {
       try Data(json(snapshot).utf8).write(to: outputURL, options: .atomic)
     } catch {
       Log.app.error("Diagnostics write failed: \(String(describing: error))")
+    }
+  }
+
+  /// Renders each of Bareto's visible windows to a PNG by drawing its view tree, which needs
+  /// no Screen Recording permission. System materials and Liquid Glass do not draw this way,
+  /// so the pictures show layout and content, not the final look.
+  public static func writeWindowSnapshots() {
+    let directory = outputURL.deletingLastPathComponent().appendingPathComponent("snapshots", isDirectory: true)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    for (index, window) in NSApp.windows.enumerated() where window.isVisible {
+      guard let view = window.contentView, view.bounds.width > 1, view.bounds.height > 1,
+        let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+      else { continue }
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      guard let png = bitmap.representation(using: .png, properties: [:]) else { continue }
+      let label = window.title.isEmpty ? (window.accessibilityLabel() ?? "window") : window.title
+      let name = label.replacingOccurrences(of: " ", with: "-").lowercased()
+      // Status items have windows too; they are tiny and all share one empty title.
+      let file = view.bounds.width < 80 ? "\(name)-\(index).png" : "\(name).png"
+      try? png.write(to: directory.appendingPathComponent(file), options: .atomic)
     }
   }
 

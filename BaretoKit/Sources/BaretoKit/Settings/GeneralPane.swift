@@ -16,6 +16,8 @@ struct GeneralPane: View {
         Toggle("Click the Bareto icon to show or hide", isOn: $model.config.general.revealOnClick)
         KeyboardShortcuts.Recorder("Show or hide hidden items", name: .toggleHidden)
         KeyboardShortcuts.Recorder("Show or hide always-hidden items", name: .toggleAlwaysHidden)
+        Toggle("Show when the pointer rests in the menu bar", isOn: $model.config.general.revealOnHover)
+        Toggle("Show when I scroll or swipe in the menu bar", isOn: $model.config.general.revealOnScroll)
         Toggle("Hide again automatically", isOn: $model.config.general.autoRehide)
         if model.config.general.autoRehide {
           LabeledContent("Hide after") {

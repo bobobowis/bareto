@@ -34,8 +34,13 @@ class HostedWindowController<Content: View>: NSObject, NSWindowDelegate {
       )
       created.title = title
       created.isReleasedWhenClosed = false
-      created.contentViewController = NSHostingController(rootView: makeContent())
+      let hosting = NSHostingController(rootView: makeContent())
+      // By default the hosting controller resizes the window to the content's ideal size,
+      // which for a scrolling pane is its full height: taller than the screen.
+      hosting.sizingOptions = []
+      created.contentViewController = hosting
       created.setContentSize(size)
+      created.contentMinSize = resizable ? NSSize(width: 720, height: 460) : size
       created.center()
       created.delegate = self
       window = created

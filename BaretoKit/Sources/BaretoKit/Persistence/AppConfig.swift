@@ -35,8 +35,54 @@ public struct GeneralSettings: Codable, Equatable, Sendable {
   }
 }
 
+public struct SecondaryBarSettings: Codable, Equatable, Sendable {
+  public var enabled: Bool
+  public var placement: SecondaryBarPlacement
+  /// Pausing the pointer in the menu bar opens the Secondary Bar instead of widening the bar.
+  public var showOnHover: Bool
+  /// Clicking the Bareto icon opens the Secondary Bar instead of widening the bar.
+  public var showOnIconClick: Bool
+  public var includeAlwaysHidden: Bool
+
+  public init(
+    enabled: Bool = true,
+    placement: SecondaryBarPlacement = .underIcon,
+    showOnHover: Bool = false,
+    showOnIconClick: Bool = false,
+    includeAlwaysHidden: Bool = true
+  ) {
+    self.enabled = enabled
+    self.placement = placement
+    self.showOnHover = showOnHover
+    self.showOnIconClick = showOnIconClick
+    self.includeAlwaysHidden = includeAlwaysHidden
+  }
+}
+
+public struct NotchSettings: Codable, Equatable, Sendable {
+  /// Items the notch covers are offered in the Secondary Bar.
+  public var showBlockedInSecondaryBar: Bool
+  /// Items the notch covers are moved to the hidden section so they stop taking up room.
+  public var hideBlockedAutomatically: Bool
+
+  public init(showBlockedInSecondaryBar: Bool = true, hideBlockedAutomatically: Bool = false) {
+    self.showBlockedInSecondaryBar = showBlockedInSecondaryBar
+    self.hideBlockedAutomatically = hideBlockedAutomatically
+  }
+}
+
+public struct CommandBarSettings: Codable, Equatable, Sendable {
+  public var clipboardHistoryEnabled: Bool
+  public var clipboardLimit: Int
+
+  public init(clipboardHistoryEnabled: Bool = false, clipboardLimit: Int = 100) {
+    self.clipboardHistoryEnabled = clipboardHistoryEnabled
+    self.clipboardLimit = clipboardLimit
+  }
+}
+
 public struct AppConfig: Codable, Equatable, Sendable {
-  public static let currentSchemaVersion = 2
+  public static let currentSchemaVersion = 3
   /// The profile every install starts with. A fixed ID keeps default configs comparable.
   public static let defaultProfileID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
 
@@ -46,6 +92,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
   public var profiles: [Profile]
   public var activeProfileID: UUID
   public var itemOptions: [ItemOptions]
+  public var secondaryBar: SecondaryBarSettings
+  public var notch: NotchSettings
+  public var commandBar: CommandBarSettings
 
   public init(
     schemaVersion: Int = AppConfig.currentSchemaVersion,
@@ -53,7 +102,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     general: GeneralSettings = GeneralSettings(),
     profiles: [Profile] = [Profile(id: AppConfig.defaultProfileID, name: "Default")],
     activeProfileID: UUID = AppConfig.defaultProfileID,
-    itemOptions: [ItemOptions] = []
+    itemOptions: [ItemOptions] = [],
+    secondaryBar: SecondaryBarSettings = SecondaryBarSettings(),
+    notch: NotchSettings = NotchSettings(),
+    commandBar: CommandBarSettings = CommandBarSettings()
   ) {
     self.schemaVersion = schemaVersion
     self.hasCompletedOnboarding = hasCompletedOnboarding
@@ -61,6 +113,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
     self.profiles = profiles
     self.activeProfileID = activeProfileID
     self.itemOptions = itemOptions
+    self.secondaryBar = secondaryBar
+    self.notch = notch
+    self.commandBar = commandBar
   }
 
   public var activeProfile: Profile {

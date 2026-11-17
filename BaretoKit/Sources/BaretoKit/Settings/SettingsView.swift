@@ -87,6 +87,8 @@ struct SettingsView: View {
     switch pane {
     case .general: GeneralPane()
     case .layout: LayoutPane()
+    case .secondaryBar: SecondaryBarPane()
+    case .notch: NotchPane()
     case .about: AboutPane()
     default: UnbuiltPane(pane: pane)
     }

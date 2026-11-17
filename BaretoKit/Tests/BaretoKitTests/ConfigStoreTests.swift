@@ -63,6 +63,18 @@ import Testing
     #expect(config.itemOptions.isEmpty)
   }
 
+  @Test func versionTwoGainsSecondaryBarNotchAndCommandBarSettings() throws {
+    var json = try #require(
+      JSONSerialization.jsonObject(with: FileConfigStore.encode(AppConfig())) as? ConfigJSON)
+    json["schemaVersion"] = 2
+    for key in ["secondaryBar", "notch", "commandBar"] { json.removeValue(forKey: key) }
+    let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
+    #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
+    #expect(config.secondaryBar == SecondaryBarSettings())
+    #expect(config.notch == NotchSettings())
+    #expect(config.commandBar == CommandBarSettings())
+  }
+
   @Test func everyVersionBelowCurrentHasAMigration() {
     for version in 0..<AppConfig.currentSchemaVersion {
       #expect(ConfigMigrations.all.contains { $0.fromVersion == version }, "no migration from v\(version)")

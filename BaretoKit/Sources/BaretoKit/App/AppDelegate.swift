@@ -8,8 +8,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   private var store: MenuBarItemStore!
   private var dividers: StatusItemDividers!
   private var reveal: RevealController!
-  private var hotkeys: HotkeyCenter!
+  private var coordinator: LayoutCoordinator!
+  private var activator: ItemActivator!
+  private var images: ItemImageProvider!
   private var layoutEditor: LayoutEditorModel!
+  private var notch: NotchController!
+  private var secondaryBarModel: SecondaryBarModel!
+  private var secondaryBar: SecondaryBarController!
+  private var pointerReveal: PointerRevealController!
+  private let hotkeys = HotkeyCenter()
   private var statusItem: AppStatusItemController!
   private var settingsWindow: SettingsWindowController!
   private var onboardingWindow: OnboardingWindowController!
@@ -22,12 +29,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       majorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     )
     store = MenuBarItemStore(
-      accessibility: environment.accessibility, apps: environment.runningApps, strategy: strategy)
+      accessibility: environment.accessibility,
+      apps: environment.runningApps,
+      strategy: strategy
+    )
 
     // The icon is created first so that it ends up right of both dividers, in the shown section.
     statusItem = AppStatusItemController(
       actions: .init(
-        toggleHidden: { [weak self] in self?.reveal.send(.toggleHidden) },
+        toggleHidden: { [weak self] in self?.iconClicked() },
         toggleAlwaysHidden: { [weak self] in self?.reveal.send(.toggleAlwaysHidden) },
         openSettings: { [weak self] in self?.settingsWindow.show() },
         quit: { NSApp.terminate(nil) }
@@ -37,45 +47,43 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     dividers = StatusItemDividers(strategy: strategy)
     reveal = RevealController(dividers: dividers, timer: SystemRehideTimer(), settings: model.config.general)
-    reveal.onStateChange = { [weak self] _ in self?.store.scheduleRefresh() }
-    hotkeys = HotkeyCenter(reveal: reveal)
 
-    let coordinator = LayoutCoordinator(
+    let pointer = SystemPointerEvents()
+    coordinator = LayoutCoordinator(store: store, mover: DragItemMover(pointer: pointer), reveal: reveal)
+    activator = ItemActivator(
       store: store,
-      mover: DragItemMover(pointer: SystemPointerEvents()),
+      accessibility: environment.accessibility,
+      pointer: pointer,
       reveal: reveal
     )
-    layoutEditor = LayoutEditorModel(
-      model: model,
+    images = ItemImageProvider(capture: SystemScreenRegionCapture())
+    layoutEditor = LayoutEditorModel(model: model, store: store, coordinator: coordinator, images: images)
+    notch = NotchController(model: model, store: store, coordinator: coordinator) { BarScreens.current() }
+    secondaryBarModel = SecondaryBarModel(
       store: store,
-      coordinator: coordinator,
-      images: ItemImageProvider(capture: SystemScreenRegionCapture())
+      activator: activator,
+      settings: { [model] in (model!.config.secondaryBar, model!.config.notch) },
+      screen: { BarScreens.main() }
+    )
+    secondaryBar = SecondaryBarController(
+      model: secondaryBarModel,
+      images: images,
+      placement: { [model] in model!.config.secondaryBar.placement },
+      iconAnchorX: { [store] in store!.items.first { $0.baretoKind == .appIcon }?.frame.maxX },
+      refreshItems: { [store, images] in
+        store!.refresh()
+        await images!.refresh(store!.items)
+      }
+    )
+    pointerReveal = PointerRevealController(
+      onReveal: { [weak self] in self?.hoverRevealed() },
+      onInteraction: { [weak self] began in self?.reveal.send(began ? .interactionBegan : .interactionEnded) },
+      onPressOutsideBar: { [weak self] in self?.activator.endHold() }
     )
 
-    settingsWindow = SettingsWindowController { [model, store, reveal, layoutEditor] view in
-      AnyView(
-        view
-          .environmentObject(model!)
-          .environmentObject(store!)
-          .environmentObject(reveal!)
-          .environmentObject(layoutEditor!)
-          .environmentObject(layoutEditor!.images)
-      )
-    }
-    onboardingWindow = OnboardingWindowController(model: model)
-
-    model.$config
-      .map(\.general)
-      .removeDuplicates()
-      .sink { [weak self] general in self?.reveal.update(settings: general) }
-      .store(in: &subscriptions)
-    model.$grantedPermissions
-      .removeDuplicates()
-      .sink { [weak self] _ in self?.store.scheduleRefresh() }
-      .store(in: &subscriptions)
-    NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-      .sink { [weak self] _ in self?.dividers.displaysChanged() }
-      .store(in: &subscriptions)
+    registerHotkeys()
+    makeWindows()
+    observe()
 
     store.startObserving()
     store.scheduleRefresh(after: .seconds(1))
@@ -84,6 +92,95 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       onboardingWindow.show()
     }
     Log.app.info("Bareto launched, hiding strategy \(strategy.rawValue, privacy: .public)")
+  }
+
+  private func registerHotkeys() {
+    hotkeys.register(.toggleHidden) { [weak self] in self?.reveal.send(.toggleHidden) }
+    hotkeys.register(.toggleAlwaysHidden) { [weak self] in self?.reveal.send(.toggleAlwaysHidden) }
+    hotkeys.register(.toggleSecondaryBar) { [weak self] in self?.toggleSecondaryBar() }
+    hotkeys.register(.swapSections) { [weak self] in
+      Task { await self?.notch.swapShownAndHidden() }
+    }
+  }
+
+  private func makeWindows() {
+    settingsWindow = SettingsWindowController { [model, store, reveal, layoutEditor, images, notch] view in
+      AnyView(
+        view
+          .environmentObject(model!)
+          .environmentObject(store!)
+          .environmentObject(reveal!)
+          .environmentObject(layoutEditor!)
+          .environmentObject(images!)
+          .environmentObject(notch!)
+      )
+    }
+    onboardingWindow = OnboardingWindowController(model: model)
+  }
+
+  private func observe() {
+    reveal.onStateChange = { [weak self] _ in
+      self?.store.scheduleRefresh()
+      self?.updatePointerMonitoring()
+    }
+    model.$config
+      .map(\.general)
+      .removeDuplicates()
+      .sink { [weak self] general in
+        self?.reveal.update(settings: general)
+        self?.updatePointerMonitoring(general: general)
+      }
+      .store(in: &subscriptions)
+    model.$config
+      .map(\.secondaryBar)
+      .removeDuplicates()
+      .sink { [weak self] secondaryBar in self?.updatePointerMonitoring(secondaryBar: secondaryBar) }
+      .store(in: &subscriptions)
+    model.$grantedPermissions
+      .removeDuplicates()
+      .sink { [weak self] _ in self?.store.scheduleRefresh() }
+      .store(in: &subscriptions)
+    store.$sections
+      .dropFirst()
+      .sink { [weak self] _ in
+        // Runs after the store has published, so the controllers read the new sections.
+        Task { @MainActor in await self?.notch.itemsChanged() }
+      }
+      .store(in: &subscriptions)
+    NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+      .sink { [weak self] _ in self?.dividers.displaysChanged() }
+      .store(in: &subscriptions)
+  }
+
+  private func updatePointerMonitoring(general: GeneralSettings? = nil, secondaryBar: SecondaryBarSettings? = nil) {
+    pointerReveal.update(
+      general: general ?? model.config.general,
+      secondaryBar: secondaryBar ?? model.config.secondaryBar,
+      revealState: reveal.state
+    )
+  }
+
+  private func iconClicked() {
+    let settings = model.config.secondaryBar
+    if settings.enabled, settings.showOnIconClick {
+      secondaryBar.toggle()
+    } else {
+      reveal.send(.toggleHidden)
+    }
+  }
+
+  private func hoverRevealed() {
+    let settings = model.config.secondaryBar
+    if settings.enabled, settings.showOnHover {
+      if !secondaryBar.isVisible { secondaryBar.show() }
+    } else {
+      reveal.send(.showHidden)
+    }
+  }
+
+  private func toggleSecondaryBar() {
+    guard model.config.secondaryBar.enabled else { return }
+    secondaryBar.toggle()
   }
 
   public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -101,6 +198,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     switch url.host {
     case "diagnose":
       store.refresh()
+      notch.refresh()
       Diagnostics.write(
         Diagnostics.snapshot(
           model: model,
@@ -120,6 +218,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       reveal.send(query.contains { $0.name == "all" } ? .toggleAlwaysHidden : .showHidden)
     case "hide":
       reveal.send(.hideAll)
+    case "snapshot":
+      Diagnostics.writeWindowSnapshots()
+    case "secondary-bar":
+      toggleSecondaryBar()
     default:
       Log.app.error("Unhandled URL: \(url.absoluteString, privacy: .public)")
     }
@@ -146,7 +248,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
       order: store.items.map(\.id.description),
       shown: describe(store.sections.shown),
       hidden: describe(store.sections.hidden),
-      alwaysHidden: describe(store.sections.alwaysHidden)
+      alwaysHidden: describe(store.sections.alwaysHidden),
+      blocked: notch.blocked.map(\.id.description),
+      secondaryBarVisible: secondaryBar.isVisible,
+      secondaryBarFrame: secondaryBar.frame.map { [$0.minX, $0.minY, $0.width, $0.height] },
+      secondaryBarItems: secondaryBarModel.items.map(\.id.description)
     )
   }
 }

@@ -51,7 +51,22 @@ public struct ConfigMigrator: Sendable {
 }
 
 public enum ConfigMigrations {
-  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2]
+  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3]
+
+  /// Version 3 adds the Secondary Bar, notch and Command Bar settings.
+  static let v2ToV3 = ConfigMigration(fromVersion: 2) { json in
+    json["secondaryBar"] = json["secondaryBar"] ?? defaults(SecondaryBarSettings())
+    json["notch"] = json["notch"] ?? defaults(NotchSettings())
+    json["commandBar"] = json["commandBar"] ?? defaults(CommandBarSettings())
+  }
+
+  /// The JSON form of a settings value, for migrations that add a whole new section.
+  static func defaults<Value: Encodable>(_ value: Value) -> Any {
+    guard let data = try? JSONEncoder().encode(value),
+      let json = try? JSONSerialization.jsonObject(with: data)
+    else { return ConfigJSON() }
+    return json
+  }
 
   /// Version 2 adds profiles and per-item options.
   static let v1ToV2 = ConfigMigration(fromVersion: 1) { json in

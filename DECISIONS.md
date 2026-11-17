@@ -101,6 +101,18 @@ accessibility frames may. To try, in order, once Accessibility is granted:
 
 No private API (`MenuBarClientCore`) is used; other tools report Apple can break those in a point update.
 
+## D9. "Swap shown and hidden" moves items instead of toggling a divider (SPEC §2.7)
+
+A divider can only hide what is on its left, and the hidden section is left of the shown one, so no
+divider state shows the hidden set while hiding the shown set. The swap therefore applies a layout with
+the two sections exchanged (Bareto's own icon stays shown) and remembers the original to undo it. It is
+as slow as moving the items and depends on D8.
+
+## D10. Pointer monitors are installed on demand
+
+Hover and scroll reveal need global pointer monitors. Movement is monitored only while a hover option
+is on or something is revealed; with the defaults an idle Bareto receives no pointer events at all.
+
 ## D5. Diagnostics hook for terminal verification
 
 Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a
