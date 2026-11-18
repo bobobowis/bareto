@@ -35,13 +35,6 @@ final class AppStatusItemController: NSObject, NSMenuDelegate {
 
   var frameOnScreen: CGRect? { statusItem.button?.window?.frame }
 
-  #if DEBUG
-    /// Widens the icon by `extra` points, to see how Bareto follows items that shift.
-    func widen(by extra: CGFloat) {
-      statusItem.length = extra > 0 ? 36 + extra : NSStatusItem.variableLength
-    }
-  #endif
-
   @objc private func clicked() {
     let event = NSApp.currentEvent
     let wantsMenu = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true

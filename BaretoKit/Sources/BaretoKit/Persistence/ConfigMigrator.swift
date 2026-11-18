@@ -52,12 +52,22 @@ public struct ConfigMigrator: Sendable {
 
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
-    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10,
+    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11,
   ]
+
+  /// Version 11 lets items be picked as hidden one by one, without dragging them anywhere.
+  static let v10ToV11 = ConfigMigration(fromVersion: 10) { json in
+    var curtain = json["curtain"] as? ConfigJSON ?? [:]
+    curtain["hidden"] = curtain["hidden"] ?? [Any]()
+    curtain["alwaysHiddenItems"] = curtain["alwaysHiddenItems"] ?? [Any]()
+    json["curtain"] = curtain
+  }
 
   /// Version 10 adds hiding by covering. It starts off.
   static let v9ToV10 = ConfigMigration(fromVersion: 9) { json in
-    json["curtain"] = json["curtain"] ?? defaults(CurtainSettings())
+    json["curtain"] =
+      json["curtain"] ?? ["enabled": false, "alwaysHidden": false, "revealOnHover": false, "rehideDelay": 10]
+      as ConfigJSON
   }
 
   /// Version 9 drops everything that took items out of the menu bar: the hidden sections, the

@@ -385,7 +385,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "capture", "axpress", "search", "record", "backdrop", "curtain-test":
+    case "capture", "axpress", "search", "record", "backdrop":
       #if DEBUG
         handleMeasurementLink(url, query: query)
       #else
@@ -432,14 +432,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
           try? lines.joined(separator: "\n").write(
             to: directory.appendingPathComponent("backdrop-windows.txt"), atomically: true, encoding: .utf8)
         }
-      case "curtain-test":
-        // bareto://curtain-test?marker=<bundle ID>&all=1 treats that app's item as the marker.
-        if query.contains(where: { $0.name == "all" }) { curtain.toggleAll() }
-        if let extra = query.first(where: { $0.name == "widen" })?.value.flatMap(Double.init) {
-          statusItem.widen(by: extra)
-          return
-        }
-        curtain.useStandInMarker(query.first(where: { $0.name == "marker" })?.value)
       case "axpress":
         let path = (query.first(where: { $0.name == "path" })?.value ?? "").split(separator: ".").compactMap { Int($0) }
         if let agent = model.environment.runningApps.apps().first(where: {

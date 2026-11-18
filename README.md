@@ -10,9 +10,9 @@ The name is slang for a small bar, which is what the icon shows: a counter with 
 Status: Bareto used to take items out of the bar (hidden and always-hidden sections). That was
 removed on 2026-11-18 because it could only be done by dragging items with a synthesized pointer,
 which was unreliable (`DECISIONS.md` D26). Hiding came back the same day in another form: a cover
-drawn over items the user has dragged left of a marker (D27). The cover was checked on a real menu
-bar with a stand-in marker; dragging items behind the real marker, the always-hidden marker and
-showing on hover have not been confirmed by a person. Listing items and the Shelf's contents were checked on a
+drawn over the items picked in Settings (D27). The cover was checked on a real menu bar in captures of
+both displays; clicking the marker, the always-hidden marker and showing on hover have not been
+confirmed by a person. Listing items and the Shelf's contents were checked on a
 real macOS 27.2 menu bar. Clicking through the Shelf and the Secondary Bar, shortcuts and the
 panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists what was
 verified and what was not.
@@ -107,11 +107,12 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
   icon for Bareto's own menu.
 - **Groups:** Settings → Items and Groups. Add and name groups, then pick a group for each item, and
   a hotkey if you want one. Nothing in the menu bar changes when you do.
-- **Hidden items:** Settings → Hidden Items. Bareto adds a `‹` marker to the menu bar and covers
-  everything left of it. ⌘-drag the items to hide to the left of the marker yourself. Click the marker
-  (or use the hotkey, or rest the pointer on the cover) to show them; they are covered again after a
-  while. A second `|` marker, further left, keeps items covered even then; Option-click `‹` shows
-  everything. Hidden items stay in the Shelf and the Secondary Bar.
+- **Hidden items:** Settings → Hidden Items. Set each item to Shown, Hidden or Always hidden. Hidden
+  ones are covered where they stand, which leaves a gap; nothing is dragged. Click the `‹` marker Bareto
+  adds to the bar (or use the hotkey, or rest the pointer on a cover) to show them; they are covered
+  again after a while. Always-hidden ones stay covered even then; Option-click `‹` shows everything.
+  Everything you ⌘-drag left of the marker yourself is hidden too. Hidden items stay in the Shelf and
+  the Secondary Bar.
 - **Secondary Bar:** Settings → Secondary Bar. The same items in the same groups, as a strip under
   the menu bar; ←/→ and Return work in it. It can open from a hotkey, when the pointer rests in the
   menu bar, or from the Bareto icon when the icon is not set to open the Shelf.
@@ -127,7 +128,7 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 
 - Bareto does not move menu bar items. To reorder, or to put items behind the marker, ⌘-drag them
   yourself; macOS decides what fits beside the notch.
-- Covered items keep their place, so hiding frees no room. The cover is not shown in full-screen
+- Covered items keep their place, so hiding frees no room and leaves gaps between the items that show. The cover is not shown in full-screen
   apps. If a covered item changes width by itself, the cover catches up at the next read of the bar.
 - Run one copy only. A second copy quits at once.
 

@@ -11,7 +11,7 @@ final class CurtainController: NSObject {
 
   private var marker: NSStatusItem?
   private var alwaysHiddenMarker: NSStatusItem?
-  private var covers: [(screen: BarScreen, window: CoverWindow)] = []
+  private var covers: [(screen: BarScreen, windows: [CoverWindow])] = []
   private var backdrops: [(screen: BarScreen, image: CGImage)] = []
   private var captureTask: Task<Void, Never>?
   private var hoverTask: Task<Void, Never>?
@@ -57,13 +57,6 @@ final class CurtainController: NSObject {
 
   func toggleAll() { setState(state.toggledAll) }
 
-  #if DEBUG
-    func useStandInMarker(_ bundleID: String?) {
-      standInMarker = bundleID
-      layout()
-    }
-  #endif
-
   /// The items were read again.
   func barsChanged() { layout() }
 
@@ -79,8 +72,11 @@ final class CurtainController: NSObject {
   var diagnostics: [String] {
     guard settings.enabled else { return ["off"] }
     let windows = covers.map { entry in
-      let frame = entry.window.isVisible ? "\(BarScreens.flip(entry.window.frame))" : "none"
-      return "display@\(Int(entry.screen.frame.minX)): cover=\(frame) picture=\(entry.window.hasPicture)"
+      let frames = entry.windows.filter(\.isVisible).map { window in
+        let frame = BarScreens.flip(window.frame)
+        return "\(Int(frame.minX))+\(Int(frame.width))\(window.hasPicture ? "" : "?")"
+      }
+      return "display@\(Int(entry.screen.frame.minX)): covers=\(frames.joined(separator: " "))"
     }
     return ["state=\(state.rawValue) shift=\(liveShift) markerMoves=\(markerMoves)"] + windows
   }
@@ -122,6 +118,7 @@ final class CurtainController: NSObject {
     if settings.enabled, marker == nil {
       marker = makeMarker(BaretoItems.hiddenMarker, action: #selector(markerClicked))
       marker?.button?.toolTip = "Show or hide the hidden items. Option-click shows the always-hidden ones too."
+      marker?.button?.setAccessibilityTitle("Hidden items")
     } else if !settings.enabled, let item = marker {
       NSStatusBar.system.removeStatusItem(item)
       marker = nil
@@ -253,29 +250,35 @@ final class CurtainController: NSObject {
   private func layout() {
     let screens = settings.enabled ? BarScreens.current() : []
     if screens != covers.map(\.screen) {
-      covers.forEach { $0.window.orderOut(nil) }
-      covers = screens.map { screen in
-        let window = CoverWindow()
-        window.onHover = { [weak self] inside in self?.hoverChanged(inside) }
-        return (screen, window)
-      }
+      covers.forEach { $0.windows.forEach { $0.orderOut(nil) } }
+      covers = screens.map { ($0, []) }
     }
     let shift = liveShift
     var anyVisible = false
-    for entry in covers {
-      let range = CurtainLayout.cover(items: items(on: entry.screen), state: state, alwaysHidden: settings.alwaysHidden)
-      guard let range, range.upperBound - range.lowerBound >= 1 else {
-        entry.window.orderOut(nil)
-        continue
+    for index in covers.indices {
+      let screen = covers[index].screen
+      let items = store.items(on: screen)
+      let markerX = items.first { $0.id == BaretoItems.hiddenMarker && $0.isOnScreen }?.frame.minX
+      let ranges = CurtainLayout.covers(items: items, state: state, settings: settings)
+        .filter { $0.upperBound - $0.lowerBound >= 1 }
+      while covers[index].windows.count < ranges.count {
+        let window = CoverWindow()
+        window.onHover = { [weak self] inside in self?.hoverChanged(inside) }
+        covers[index].windows.append(window)
       }
-      let rect = CGRect(
-        x: range.lowerBound + shift,
-        y: entry.screen.frame.minY,
-        width: range.upperBound - range.lowerBound,
-        height: entry.screen.barHeight
-      )
-      entry.window.place(at: rect, on: entry.screen, picture: backdrop(for: entry.screen))
-      anyVisible = true
+      for (window, range) in zip(covers[index].windows, ranges) {
+        // What stands left of the marker moves with it; the rest waits for the next read.
+        let moves = markerX.map { range.upperBound <= $0 + 1 } ?? false
+        let rect = CGRect(
+          x: range.lowerBound + (moves ? shift : 0),
+          y: screen.frame.minY,
+          width: range.upperBound - range.lowerBound,
+          height: screen.barHeight
+        )
+        window.place(at: rect, on: screen, picture: backdrop(for: screen))
+        anyVisible = true
+      }
+      covers[index].windows.dropFirst(ranges.count).forEach { $0.orderOut(nil) }
     }
     if anyVisible, backdropTimer == nil {
       backdropTimer = Timer.scheduledTimer(withTimeInterval: Self.backdropInterval, repeats: true) { [weak self] _ in
@@ -285,27 +288,6 @@ final class CurtainController: NSObject {
       backdropTimer?.invalidate()
       backdropTimer = nil
     }
-  }
-
-  #if DEBUG
-    /// Stands in for the marker, so the cover can be checked before anyone has dragged the
-    /// marker into place. Set through `bareto://curtain-test?marker=<bundle ID>`.
-    var standInMarker: String?
-  #endif
-
-  private func items(on screen: BarScreen) -> [MenuBarItem] {
-    let items = store.items(on: screen)
-    #if DEBUG
-      if let standIn = standInMarker {
-        return items.filter { $0.id != BaretoItems.hiddenMarker }.map { item in
-          guard item.id.bundleID == standIn else { return item }
-          return MenuBarItem(
-            id: BaretoItems.hiddenMarker, title: item.title, ownerName: item.ownerName, pid: item.pid,
-            frame: item.frame, baretoKind: .marker, path: item.path, isOnScreen: item.isOnScreen)
-        }
-      }
-    #endif
-    return items
   }
 
   private func backdrop(for screen: BarScreen) -> CGImage? {
