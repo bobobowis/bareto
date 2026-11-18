@@ -7,6 +7,16 @@ import Foundation
 public final class LayoutEditorModel: ObservableObject {
   @Published public private(set) var isApplying = false
   @Published public private(set) var message: String?
+  /// True when the last failure cannot be retried away on this display, so the notice offers
+  /// the way out (the Shelf) right there instead of a retry.
+  @Published public private(set) var messageOffersShelf = false
+
+  /// Stops taking items out of the bar. The Shelf then lists every item and nothing is moved.
+  public func useShelfInstead() {
+    model.config.shelf.hidesItems = false
+    message = nil
+    messageOffersShelf = false
+  }
 
   private let model: AppModel
   private let store: MenuBarItemStore
@@ -54,6 +64,7 @@ public final class LayoutEditorModel: ObservableObject {
     let result = await coordinator.apply(wanted, newItemPlacement: model.config.general.newItemPlacement)
     store.refresh()
     saveCurrentLayout()
+    messageOffersShelf = !result.outOfReach.isEmpty
     if result.failed.isEmpty {
       message = nil
     } else {
@@ -66,7 +77,7 @@ public final class LayoutEditorModel: ObservableObject {
       } else {
         // Seen on a notched 1512 point display: 12 of 19 items fit, the rest could not be moved.
         message =
-          "Could not move \(names(result.outOfReach)). This screen's menu bar has no room for all your items at once, so macOS keeps these out of it, where nothing can move them. It works on a wider display. Here, turn off taking items out of the menu bar under Items and Groups and use the Shelf."
+          "Could not move \(names(result.outOfReach)). This screen's menu bar has no room for all your items at once, so macOS keeps these out of it, where nothing can move them. It works on a wider display. On this one, use the Shelf: it lists every item in your groups and moves nothing."
       }
     }
     await images.refresh(store.items)

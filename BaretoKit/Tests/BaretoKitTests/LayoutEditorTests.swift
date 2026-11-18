@@ -48,6 +48,25 @@ private func id(_ key: String) -> MenuItemID { SimulatedBar.id(key) }
     #expect(!editor.isApplying)
   }
 
+  @Test func aMoveThatDoesNotLandIsReportedWithARetryNotTheShelf() async {
+    let (editor, bar, _, _) = make([hiddenDivider, id("a"), id("b")])
+    bar.stuck = [id("a"), id("b"), hiddenDivider]
+    await editor.move(id("a"), to: .hidden)
+    #expect(editor.message?.contains("Could not move") == true)
+    #expect(!editor.messageOffersShelf)
+  }
+
+  @Test func usingTheShelfInsteadStopsHidingAndClearsTheNotice() async {
+    let (editor, bar, model, _) = make([hiddenDivider, id("a"), id("b")])
+    model.config.shelf.hidesItems = true
+    bar.stuck = [id("a"), id("b"), hiddenDivider]
+    await editor.move(id("a"), to: .hidden)
+    editor.useShelfInstead()
+    #expect(!model.config.shelf.hidesItems)
+    #expect(editor.message == nil)
+    #expect(!editor.messageOffersShelf)
+  }
+
   @Test func nudgeReordersWithinASection() async {
     let (editor, bar, _, _) = make([hiddenDivider, id("a"), id("b"), id("c")])
     await editor.nudge(id("a"), by: 1)

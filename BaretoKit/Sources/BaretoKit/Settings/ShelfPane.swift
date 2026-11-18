@@ -14,16 +14,7 @@ struct ShelfPane: View {
     // list's full height: 2220 points in a 580 point window, measured.
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        if !model.grantedPermissions.contains(.accessibility) {
-          NoticeBar(
-            text: "Bareto needs the Accessibility permission to see and move your menu bar items.",
-            actionTitle: "Grant…",
-            action: { model.grant(.accessibility) }
-          )
-        }
-        if let message = editor.message {
-          NoticeBar(text: message, actionTitle: "Refresh", action: { Task { await editor.refresh() } })
-        }
+        MoveNotices()
         VStack(alignment: .leading, spacing: 22) {
           VStack(alignment: .leading, spacing: 6) {
             Toggle("Clicking the Bareto icon opens the Shelf", isOn: $model.config.shelf.openOnIconClick)

@@ -7,52 +7,67 @@ struct LayoutPane: View {
   @EnvironmentObject private var store: MenuBarItemStore
   @EnvironmentObject private var reveal: RevealController
   @EnvironmentObject private var editor: LayoutEditorModel
+  @EnvironmentObject private var navigation: SettingsNavigation
   @State private var selection: MenuItemID?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if !model.grantedPermissions.contains(.accessibility) {
-        NoticeBar(
-          text: "Bareto needs the Accessibility permission to see and move your menu bar items.",
-          actionTitle: "Grant…",
-          action: { model.grant(.accessibility) }
-        )
-      }
-      if let message = editor.message {
-        NoticeBar(text: message, actionTitle: "Refresh", action: { Task { await editor.refresh() } })
-      }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 18) {
+      MoveNotices()
+      Toggle("Take items out of the menu bar", isOn: $model.config.shelf.hidesItems)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+      Divider()
+      if !model.config.shelf.hidesItems {
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Bareto is leaving your menu bar as it is.").font(.headline)
           Text(
-            "Drag an item to another row, or select it and use the controls below. Each row mirrors a part of the menu bar, left to right."
+            "Every item is in the Shelf, the panel under the Bareto icon, in the groups you choose. Turn the switch above on to also move items out of the bar. That needs room in the menu bar for all of them at once, which a small or notched screen may not have."
           )
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
-          lane(.shown, title: "Shown", hint: "Always in the menu bar.")
-          lane(.hidden, title: "Hidden", hint: "Appears when you reveal hidden items.")
-          lane(
-            .alwaysHidden, title: "Always Hidden",
-            hint: "Stays out of the menu bar; reach it from the Secondary Bar or search.")
-          if let selected = store.items.first(where: { $0.id == selection }) {
-            ItemInspector(item: selected)
-          }
+          Button("Choose Groups…") { navigation.selection = .shelf }
         }
         .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      } else {
+        arranger
       }
-      Divider()
-      HStack {
-        Button(reveal.state.hiddenShown ? "Hide Hidden Items" : "Show Hidden Items") { reveal.send(.toggleHidden) }
-        Button(reveal.state.alwaysHiddenShown ? "Hide Always-Hidden Items" : "Show Always-Hidden Items") {
-          reveal.send(.toggleAlwaysHidden)
-        }
-        Spacer()
-        if editor.isApplying { ProgressView().controlSize(.small) }
-        Button("Refresh") { Task { await editor.refresh() } }
-      }
-      .padding(12)
     }
     .disabled(editor.isApplying)
     .task { await editor.refresh() }
+  }
+
+  @ViewBuilder
+  private var arranger: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        Text(
+          "Drag an item to another row, or select it and use the controls below. Each row mirrors a part of the menu bar, left to right."
+        )
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        lane(.shown, title: "Shown", hint: "Always in the menu bar.")
+        lane(.hidden, title: "Hidden", hint: "Appears when you reveal hidden items.")
+        lane(
+          .alwaysHidden, title: "Always Hidden",
+          hint: "Stays out of the menu bar; reach it from the Secondary Bar or search.")
+        if let selected = store.items.first(where: { $0.id == selection }) {
+          ItemInspector(item: selected)
+        }
+      }
+      .padding(20)
+    }
+    Divider()
+    HStack {
+      Button(reveal.state.hiddenShown ? "Hide Hidden Items" : "Show Hidden Items") { reveal.send(.toggleHidden) }
+      Button(reveal.state.alwaysHiddenShown ? "Hide Always-Hidden Items" : "Show Always-Hidden Items") {
+        reveal.send(.toggleAlwaysHidden)
+      }
+      Spacer()
+      if editor.isApplying { ProgressView().controlSize(.small) }
+      Button("Refresh") { Task { await editor.refresh() } }
+    }
+    .padding(12)
   }
 
   private func lane(_ section: MenuBarSection, title: String, hint: String) -> some View {
@@ -95,6 +110,30 @@ struct LayoutPane: View {
     else { return false }
     Task { await editor.move(item.id, to: section, at: index) }
     return true
+  }
+}
+
+/// The notices both item panes share: the missing permission, and why the last move failed.
+/// A failure that this display makes unavoidable offers the way out in the notice itself.
+struct MoveNotices: View {
+  @EnvironmentObject private var model: AppModel
+  @EnvironmentObject private var editor: LayoutEditorModel
+
+  var body: some View {
+    if !model.grantedPermissions.contains(.accessibility) {
+      NoticeBar(
+        text: "Bareto needs the Accessibility permission to see and move your menu bar items.",
+        actionTitle: "Grant…",
+        action: { model.grant(.accessibility) }
+      )
+    }
+    if let message = editor.message {
+      if editor.messageOffersShelf {
+        NoticeBar(text: message, actionTitle: "Use the Shelf Instead", action: { editor.useShelfInstead() })
+      } else {
+        NoticeBar(text: message, actionTitle: "Refresh", action: { Task { await editor.refresh() } })
+      }
+    }
   }
 }
 
