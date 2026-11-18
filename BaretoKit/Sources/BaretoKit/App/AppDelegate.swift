@@ -213,6 +213,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       self?.store.revealStateChanged(to: state)
       self?.store.scheduleRefresh(after: .milliseconds(800))
       self?.updatePointerMonitoring()
+      if state.hiddenShown { self?.capturePicturesWhileOnView() }
     }
     model.$config
       .map(\.general)
@@ -560,6 +561,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     }
   #endif
+
+  private var pictureTask: Task<Void, Never>?
+
+  /// Hidden items can only be pictured while they are in the bar, so each reveal is used to take
+  /// their pictures; the Secondary Bar and Command Bar then show those instead of app icons.
+  private func capturePicturesWhileOnView() {
+    guard model.environment.permissions.isGranted(.screenRecording) else { return }
+    pictureTask?.cancel()
+    pictureTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(1))
+      guard !Task.isCancelled, let self, self.reveal.state.hiddenShown else { return }
+      self.store.refresh()
+      await self.images.refresh(self.store.items)
+    }
+  }
 
   private var normalizedSignature: [MenuItemID]?
 
