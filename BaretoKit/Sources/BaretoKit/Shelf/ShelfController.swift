@@ -6,7 +6,7 @@ import SwiftUI
 final class ShelfController {
   private let model: ShelfModel
   private let images: ItemImageProvider
-  private let iconAnchorX: () -> CGFloat?
+  private let iconAnchorX: (BarScreen) -> CGFloat?
   private let refreshItems: () async -> Void
   private var panel: KeyablePanel?
   private var outsideClickMonitor: Any?
@@ -14,7 +14,7 @@ final class ShelfController {
   init(
     model: ShelfModel,
     images: ItemImageProvider,
-    iconAnchorX: @escaping () -> CGFloat?,
+    iconAnchorX: @escaping (BarScreen) -> CGFloat?,
     refreshItems: @escaping () async -> Void
   ) {
     self.model = model
@@ -85,7 +85,7 @@ final class ShelfController {
       panelSize: size,
       screen: screen,
       placement: .underIcon,
-      anchorX: iconAnchorX()
+      anchorX: iconAnchorX(screen)
     )
     panel.setFrame(BarScreens.flip(CGRect(origin: origin, size: size)), display: true)
   }

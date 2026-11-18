@@ -32,7 +32,7 @@ final class SecondaryBarController {
   private let model: SecondaryBarModel
   private let images: ItemImageProvider
   private let placement: () -> SecondaryBarPlacement
-  private let iconAnchorX: () -> CGFloat?
+  private let iconAnchorX: (BarScreen) -> CGFloat?
   private let refreshItems: () async -> Void
   private var panel: KeyablePanel?
   private var outsideClickMonitor: Any?
@@ -41,7 +41,7 @@ final class SecondaryBarController {
     model: SecondaryBarModel,
     images: ItemImageProvider,
     placement: @escaping () -> SecondaryBarPlacement,
-    iconAnchorX: @escaping () -> CGFloat?,
+    iconAnchorX: @escaping (BarScreen) -> CGFloat?,
     refreshItems: @escaping () async -> Void
   ) {
     self.model = model
@@ -114,7 +114,7 @@ final class SecondaryBarController {
       panelSize: size,
       screen: screen,
       placement: placement(),
-      anchorX: iconAnchorX()
+      anchorX: iconAnchorX(screen)
     )
     panel.setFrame(BarScreens.flip(CGRect(origin: origin, size: size)), display: true)
   }

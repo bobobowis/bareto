@@ -323,6 +323,31 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     #expect(store.bars.count == 2)
   }
 
+  @Test func anItemsPlaceIsReadFromTheBarOfTheDisplayAskedAbout() {
+    let accessibility = FakeAccessibility()
+    accessibility.trees[agentPID] = [
+      .application: agentTree(windows: [
+        (CGRect(x: 0, y: 0, width: 1512, height: 33), [slot(x: 1061, owner: 300, identifier: BaretoItems.appIcon.key)]),
+        (
+          CGRect(x: 1512, y: 0, width: 2560, height: 30),
+          [slot(x: 3083, owner: 300, identifier: BaretoItems.appIcon.key)]
+        ),
+      ])
+    ]
+    let store = MenuBarItemStore(
+      accessibility: accessibility,
+      apps: FakeRunningApps(knownApps),
+      source: .agent,
+      mainDisplayFrame: { CGRect(x: 0, y: 0, width: 1512, height: 982) }
+    )
+    store.refresh()
+    let builtIn = BarScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), barHeight: 33)
+    let external = BarScreen(frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), barHeight: 30)
+    #expect(store.frame(of: BaretoItems.appIcon, on: builtIn)?.minX == 1061)
+    #expect(store.frame(of: BaretoItems.appIcon, on: external)?.minX == 3083)
+    #expect(store.frame(of: SimulatedBar.id("nope"), on: external) == nil)
+  }
+
   @Test func theBarWithMostItemsInPlaceBeatsAnOverflowedMainDisplay() {
     let indicator = AXSnapshot(
       role: "AXButton",

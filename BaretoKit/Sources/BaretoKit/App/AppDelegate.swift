@@ -63,7 +63,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       store!.refresh()
       await images!.refresh(store!.items)
     }
-    let iconAnchorX: () -> CGFloat? = { [store] in store!.items.first { $0.baretoKind == .appIcon }?.frame.maxX }
+    let iconAnchorX: (BarScreen) -> CGFloat? = { [store] screen in
+      store!.frame(of: BaretoItems.appIcon, on: screen)?.maxX
+    }
     shelf = ShelfController(model: shelfModel, images: images, iconAnchorX: iconAnchorX, refreshItems: refreshItems)
     shelfModel.onOpen = { [weak self] item in
       self?.shelf.hide()
@@ -91,7 +93,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       model: groupStripModel,
       images: images,
       placement: { .underIcon },
-      iconAnchorX: { [weak self] in self?.groupAnchorX },
+      iconAnchorX: { [weak self] _ in self?.groupAnchorX },
       refreshItems: refreshItems
     )
     ownItems.onGroupClicked = { [weak self] group in self?.showGroup(group) }
@@ -252,7 +254,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   private func showGroup(_ group: ItemGroup) {
     store.refresh()
     let key = "group.\(group.id.uuidString)"
-    groupAnchorX = store.items.first { $0.id.key == key }?.frame.maxX ?? BarScreens.pointerLocation.x
+    let pointer = BarScreens.pointerLocation
+    let screen = NotchGeometry.screen(containing: pointer, in: BarScreens.current())
+    let id = MenuItemID(bundleID: BaretoItems.bundleID, key: key)
+    groupAnchorX = screen.flatMap { store.frame(of: id, on: $0)?.maxX } ?? pointer.x
     groupStripModel.restrictTo = group.members
     groupStrip.toggle()
   }

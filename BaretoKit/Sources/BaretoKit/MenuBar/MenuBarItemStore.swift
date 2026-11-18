@@ -47,6 +47,13 @@ public final class MenuBarItemStore: ObservableObject {
     lastRefresh = Date()
   }
 
+  /// Where `id` sits in the menu bar of `screen`. Every display has its own copy of the bar
+  /// with its own positions, so a panel shown on one display must not be placed by another's.
+  public func frame(of id: MenuItemID, on screen: BarScreen) -> CGRect? {
+    guard let bar = bars.first(where: { $0.frame.intersects(screen.barRect) }) else { return nil }
+    return ItemIdentity.identify(bar.items).first { $0.id == id && $0.isOnScreen }?.frame
+  }
+
   /// Where to send an accessibility action for `item`. On macOS 27 items live in the agent's
   /// tree; before that, in the owning app's extras menu bar.
   public func pressTarget(for item: MenuBarItem) -> (pid: Int32, root: AXRoot, path: [Int]) {
