@@ -6,6 +6,7 @@ public enum BaretoCommand: Equatable, Sendable {
   case switchProfile(String)
   case toggleShelf
   case toggleSecondaryBar
+  case toggleHidden
   case showCommandBar
   case setFocus(Bool)
   case openSettings(pane: String?)
@@ -33,7 +34,7 @@ public enum CommandURL {
   ///     bareto://profile/Focus          bareto://item/open?name=Dropbox
   ///     bareto://shelf                  bareto://focus?on=1
   ///     bareto://secondary-bar          bareto://settings?pane=shelf
-  ///     bareto://command-bar
+  ///     bareto://command-bar            bareto://hidden
   public static func parse(_ url: URL) -> BaretoCommand? {
     guard url.scheme?.lowercased() == scheme, let host = url.host?.lowercased() else { return nil }
     let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -54,6 +55,7 @@ public enum CommandURL {
       }
     case "shelf": return .toggleShelf
     case "secondary-bar": return .toggleSecondaryBar
+    case "hidden": return .toggleHidden
     case "command-bar": return .showCommandBar
     case "focus":
       guard let raw = value("on")?.lowercased() else { return nil }
@@ -79,6 +81,7 @@ public enum CommandURL {
       components.path = "/\(name)"
     case .toggleShelf: components.host = "shelf"
     case .toggleSecondaryBar: components.host = "secondary-bar"
+    case .toggleHidden: components.host = "hidden"
     case .showCommandBar: components.host = "command-bar"
     case .setFocus(let on):
       components.host = "focus"

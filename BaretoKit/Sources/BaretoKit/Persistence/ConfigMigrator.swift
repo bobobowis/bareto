@@ -52,8 +52,13 @@ public struct ConfigMigrator: Sendable {
 
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
-    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9,
+    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10,
   ]
+
+  /// Version 10 adds hiding by covering. It starts off.
+  static let v9ToV10 = ConfigMigration(fromVersion: 9) { json in
+    json["curtain"] = json["curtain"] ?? defaults(CurtainSettings())
+  }
 
   /// Version 9 drops everything that took items out of the menu bar: the hidden sections, the
   /// saved layouts, and the settings and trigger actions that drove them. Bareto now leaves the

@@ -16,6 +16,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   private var pointerHover: PointerHoverController!
   private let overlay = MenuBarOverlayController()
   private let ownItems = OwnItemsController()
+  private var curtain: CurtainController!
   private var groupStripModel: SecondaryBarModel!
   private var groupStrip: SecondaryBarController!
   private var groupAnchorX: CGFloat?
@@ -96,6 +97,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       iconAnchorX: { [weak self] _ in self?.groupAnchorX },
       refreshItems: refreshItems
     )
+    curtain = CurtainController(store: store, capture: SystemBarBackdropCapture())
     ownItems.onGroupClicked = { [weak self] group in self?.showGroup(group) }
     pointerHover = PointerHoverController { [weak self] in
       guard let self, !self.secondaryBar.isVisible else { return }
@@ -147,6 +149,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   private func registerHotkeys() {
     hotkeys.register(.toggleShelf) { [weak self] in self?.shelf.toggle() }
     hotkeys.register(.toggleSecondaryBar) { [weak self] in self?.toggleSecondaryBar() }
+    hotkeys.register(.toggleHidden) { [weak self] in self?.curtain.toggle() }
     hotkeys.register(.toggleCommandBar) { [weak self] in self?.showCommandBar() }
     hotkeys.onItemHotkey = { [weak self] id in
       self?.activator.activate(id)
@@ -201,6 +204,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       .sink { [weak self] style in
         guard let self else { return }
         self.overlay.update(style: style, bars: self.store.bars)
+        self.curtain.backdropChanged()
       }
       .store(in: &subscriptions)
     store.$bars
@@ -208,7 +212,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       .sink { [weak self] bars in
         guard let self else { return }
         self.overlay.update(style: self.profileInForce.menuBarStyle, bars: bars)
+        // The store publishes before it holds the new value; the cover reads it from the store.
+        Task { @MainActor in self.curtain.barsChanged() }
       }
+      .store(in: &subscriptions)
+    model.$config
+      .map(\.curtain)
+      .removeDuplicates()
+      .sink { [weak self] settings in self?.curtain.update(settings) }
       .store(in: &subscriptions)
     model.$config
       .map(\.spacers)
@@ -230,7 +241,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       .sink { [weak self] _ in self?.store.scheduleRefresh() }
       .store(in: &subscriptions)
     NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-      .sink { [weak self] _ in self?.overlay.screensChanged() }
+      .sink { [weak self] _ in
+        self?.overlay.screensChanged()
+        self?.curtain.screensChanged()
+      }
       .store(in: &subscriptions)
   }
 
@@ -306,6 +320,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       switchProfile(profile.id)
     case .toggleShelf: shelf.toggle()
     case .toggleSecondaryBar: toggleSecondaryBar()
+    case .toggleHidden: curtain.toggle()
     case .showCommandBar: showCommandBar()
     case .setFocus(let on): focusSource.set(on)
     case .openSettings(let pane):
@@ -370,7 +385,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "capture", "axpress", "search", "record":
+    case "capture", "axpress", "search", "record", "backdrop", "curtain-test":
       #if DEBUG
         handleMeasurementLink(url, query: query)
       #else
@@ -399,6 +414,32 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       case "capture":
         let height = query.first(where: { $0.name == "h" })?.value.flatMap(Double.init) ?? 40
         Task { await Diagnostics.writeBarCaptures(height: height) }
+      case "backdrop":
+        Task {
+          let capture = SystemBarBackdropCapture()
+          let directory = Diagnostics.outputURL.deletingLastPathComponent().appendingPathComponent("snapshots")
+          try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+          var lines: [String] = []
+          for (index, screen) in BarScreens.current().enumerated() {
+            lines.append("display \(index) \(screen.barRect)")
+            lines += await capture.describeWindows(over: screen.barRect)
+            if let image = await capture.backdrop(of: screen.barRect),
+              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+            {
+              try? png.write(to: directory.appendingPathComponent("backdrop-\(index).png"), options: .atomic)
+            }
+          }
+          try? lines.joined(separator: "\n").write(
+            to: directory.appendingPathComponent("backdrop-windows.txt"), atomically: true, encoding: .utf8)
+        }
+      case "curtain-test":
+        // bareto://curtain-test?marker=<bundle ID>&all=1 treats that app's item as the marker.
+        if query.contains(where: { $0.name == "all" }) { curtain.toggleAll() }
+        if let extra = query.first(where: { $0.name == "widen" })?.value.flatMap(Double.init) {
+          statusItem.widen(by: extra)
+          return
+        }
+        curtain.useStandInMarker(query.first(where: { $0.name == "marker" })?.value)
       case "axpress":
         let path = (query.first(where: { $0.name == "path" })?.value ?? "").split(separator: ".").compactMap { Int($0) }
         if let agent = model.environment.runningApps.apps().first(where: {
@@ -469,6 +510,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       license: license.state.summary,
       crashReports: CrashReports.count()
     )
+    diagnostics.curtain = curtain.diagnostics
     diagnostics.bars = store.bars.map { bar in
       let items = ItemIdentity.identify(bar.items).map {
         "\($0.id.bundleID.split(separator: ".").last ?? "")/\($0.id.key)@\(Int($0.frame.minX))+\(Int($0.frame.width))\($0.isOnScreen ? "" : "!")"

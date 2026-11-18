@@ -20,6 +20,8 @@ public enum BaretoItemKind: String, Codable, Sendable {
   case spacer
   case group
   case widget
+  /// Marks where the hidden or always-hidden items end.
+  case marker
 }
 
 public struct MenuBarItem: Equatable, Sendable, Identifiable {
@@ -61,6 +63,8 @@ public struct MenuBarItem: Equatable, Sendable, Identifiable {
 public enum BaretoItems {
   public static let bundleID = "dev.bareto.Bareto"
   public static let appIcon = MenuItemID(bundleID: bundleID, key: "icon")
+  public static let hiddenMarker = MenuItemID(bundleID: bundleID, key: "marker.hidden")
+  public static let alwaysHiddenMarker = MenuItemID(bundleID: bundleID, key: "marker.always-hidden")
 
   public static func kind(forKey key: String) -> BaretoItemKind? {
     switch key {
@@ -72,6 +76,8 @@ public enum BaretoItems {
         .group
       } else if key.hasPrefix("widget.") {
         .widget
+      } else if key.hasPrefix("marker.") {
+        .marker
       } else {
         nil
       }

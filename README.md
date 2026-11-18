@@ -2,14 +2,17 @@
 
 A menu bar organizer for macOS. The **Shelf**, a small panel under Bareto's icon, and the
 **Secondary Bar**, a strip under the menu bar, list all your menu bar items in groups you name and
-open each from there. Bareto never moves or hides anything in the menu bar itself. It can also
-restyle the bar, switch looks as your situation changes, and add live items of your own.
+open each from there. It can hide items behind a cover that looks like the empty bar. Bareto never
+moves anything in the menu bar itself. It can also restyle the bar, switch looks as your situation changes, and add live items of your own.
 
 The name is slang for a small bar, which is what the icon shows: a counter with a row of stools.
 
 Status: Bareto used to take items out of the bar (hidden and always-hidden sections). That was
 removed on 2026-11-18 because it could only be done by dragging items with a synthesized pointer,
-which was unreliable (`DECISIONS.md` D26). Listing items and the Shelf's contents were checked on a
+which was unreliable (`DECISIONS.md` D26). Hiding came back the same day in another form: a cover
+drawn over items the user has dragged left of a marker (D27). The cover was checked on a real menu
+bar with a stand-in marker; dragging items behind the real marker, the always-hidden marker and
+showing on hover have not been confirmed by a person. Listing items and the Shelf's contents were checked on a
 real macOS 27.2 menu bar. Clicking through the Shelf and the Secondary Bar, shortcuts and the
 panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists what was
 verified and what was not.
@@ -47,7 +50,7 @@ Bareto asks for these in its welcome window and under Settings → General.
 | Permission | Why | Without it |
 |---|---|---|
 | **Accessibility** (required) | Finding and opening other apps' menu bar items | Bareto can style the bar and run widgets, but cannot see or open items |
-| **Screen Recording** (optional) | Live pictures of items in the Secondary Bar and the Command Bar | Each item is shown with its app's icon |
+| **Screen Recording** (optional) | Live pictures of items in the Secondary Bar and the Command Bar; the cover over hidden items copies the bar's background | Each item is shown with its app's icon; the cover is a blur |
 | Location (asked on first use) | Reading the Wi-Fi network name for Wi-Fi triggers; location triggers | Those conditions never hold |
 | Calendar (asked on first use) | The "next event" widget | The widget shows a dash |
 | Automation (asked by macOS) | Other apps scripting Bareto through AppleScript | AppleScript commands are refused |
@@ -104,6 +107,11 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
   icon for Bareto's own menu.
 - **Groups:** Settings → Items and Groups. Add and name groups, then pick a group for each item, and
   a hotkey if you want one. Nothing in the menu bar changes when you do.
+- **Hidden items:** Settings → Hidden Items. Bareto adds a `‹` marker to the menu bar and covers
+  everything left of it. ⌘-drag the items to hide to the left of the marker yourself. Click the marker
+  (or use the hotkey, or rest the pointer on the cover) to show them; they are covered again after a
+  while. A second `|` marker, further left, keeps items covered even then; Option-click `‹` shows
+  everything. Hidden items stay in the Shelf and the Secondary Bar.
 - **Secondary Bar:** Settings → Secondary Bar. The same items in the same groups, as a strip under
   the menu bar; ←/→ and Return work in it. It can open from a hotkey, when the pointer rests in the
   menu bar, or from the Bareto icon when the icon is not set to open the Shelf.
@@ -117,8 +125,10 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 
 ### Known limits
 
-- Bareto does not hide, show or reorder menu bar items. To reorder, ⌘-drag them yourself; macOS
-  decides what fits beside the notch.
+- Bareto does not move menu bar items. To reorder, or to put items behind the marker, ⌘-drag them
+  yourself; macOS decides what fits beside the notch.
+- Covered items keep their place, so hiding frees no room. The cover is not shown in full-screen
+  apps. If a covered item changes width by itself, the cover catches up at the next read of the bar.
 - Run one copy only. A second copy quits at once.
 
 ## Controlling Bareto from outside
@@ -129,7 +139,7 @@ Links (`open "bareto://…"`):
 bareto://profile/Focus              bareto://item/open?name=Dropbox
 bareto://shelf                      bareto://focus?on=1
 bareto://secondary-bar              bareto://settings?pane=shelf
-bareto://command-bar
+bareto://command-bar                bareto://hidden
 ```
 
 AppleScript:
@@ -178,6 +188,7 @@ BaretoKit/           Swift package with all code and tests
     App/             launch, wiring, menu bar icon, diagnostics, updates
     MenuBar/         discovery, item identity, opening items, notch geometry
     Shelf/           the dropdown with groups, and opening items from it
+    Curtain/         the cover over hidden items and its markers
     SecondaryBar/    the floating strip
     CommandBar/      search, clipboard history
     Automation/      conditions, trigger engine, live system monitors

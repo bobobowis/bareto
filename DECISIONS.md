@@ -372,6 +372,35 @@ What is left, and how it changed:
 - New: a hotkey, a link (`bareto://shelf`), an AppleScript command and a Shortcuts action for the Shelf;
   per-item hotkeys are set in Items and Groups.
 
+## D27. Hiding comes back as a cover (addition to SPEC §2.1)
+
+The owner missed the hidden and always-hidden sections and asked for them "not buggy at all". Real
+hiding cannot be that on macOS 27 (D7, D23, D26), so nothing is hidden for real:
+
+- Bareto adds a `‹` marker status item. **The user** ⌘-drags items to the left of it. Bareto still
+  posts no pointer or keyboard events and changes no item's length.
+- Per display, a window one level above the status items covers the stretch from the leftmost
+  placed item to the marker (`CurtainLayout`). It takes the clicks meant for what is underneath.
+- The cover shows a picture of the bar's background: the display captured with every window at the
+  menu bar's level or above left out (`SystemBarBackdropCapture`). Measured on 27.2: the bar is one
+  window per display, titled "Menubar", at level 24, and the picture matches the real bar pixel
+  for pixel on both displays. Without Screen Recording the cover is a blur.
+- An optional `|` marker further left makes an always-hidden section: it stays covered when the
+  hidden items show. Option-click or right-click on `‹` lifts everything.
+- States: closed, hidden shown, all shown. Shown items are covered again after a delay, but not while
+  the pointer is in the bar.
+- The marker's own window posts a move notification whenever something right of it changes width
+  (measured). The covers shift by the same amount at once, and the bar is read again 120 ms later.
+
+Costs and limits: no room is freed; the cover is absent in full-screen spaces; a covered item that
+changes width by itself is not noticed until the next read; a new marker starts at the far left (on
+the notched display that is inside the system's `«`, so it has to be dragged on a display where it
+shows). The picture is taken again on a space change, wake, appearance change, style change and every
+five minutes while a cover is up; that timer is a second standing exception to "no polling" (D6).
+
+Config schema **10** adds `curtain` (off by default). New link `bareto://hidden` and a hotkey. No
+AppleScript or Shortcuts command yet.
+
 ## D5. Diagnostics hook for terminal verification
 
 Screen capture from the terminal is not permitted on this Mac, so behavior is verified through a

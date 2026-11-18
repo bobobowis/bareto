@@ -3,6 +3,7 @@ import SwiftUI
 enum SettingsPane: String, CaseIterable, Identifiable {
   case general
   case shelf
+  case hidden
   case secondaryBar
   case commandBar
   case appearance
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     switch self {
     case .general: "General"
     case .shelf: "Items and Groups"
+    case .hidden: "Hidden Items"
     case .secondaryBar: "Secondary Bar"
     case .commandBar: "Command Bar"
     case .appearance: "Appearance"
@@ -35,6 +37,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     switch self {
     case .general: "gearshape"
     case .shelf: "square.grid.3x2"
+    case .hidden: "eye.slash"
     case .secondaryBar: "rectangle.bottomthird.inset.filled"
     case .commandBar: "command"
     case .appearance: "paintbrush"
@@ -100,6 +103,7 @@ struct SettingsView: View {
     switch pane {
     case .general: GeneralPane()
     case .shelf: ShelfPane()
+    case .hidden: HiddenItemsPane()
     case .secondaryBar: SecondaryBarPane()
     case .commandBar: CommandBarPane()
     case .appearance: AppearancePane()

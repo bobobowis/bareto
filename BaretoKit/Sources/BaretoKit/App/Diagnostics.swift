@@ -38,6 +38,8 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var barCount: Int
     /// One line per display: its width, then each item as `owner/key@x+width`, `!` when overflowed.
     public var bars: [String] = []
+    /// The cover over hidden items: its state, then one line per display.
+    public var curtain: [String] = []
     public var items: [Item]
     public var shelfVisible: Bool
     /// One line per block of the Shelf: its title, then the items in it.
