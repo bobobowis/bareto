@@ -52,6 +52,8 @@ public enum DragGesture {
 @MainActor
 public protocol PointerEventPosting: AnyObject {
   var pointerLocation: CGPoint { get }
+  /// Seconds since the person last moved the pointer, clicked or typed.
+  var secondsSinceUserInput: Double { get }
   func post(_ event: PointerEvent)
   func warp(to location: CGPoint)
 }
@@ -60,6 +62,13 @@ public final class SystemPointerEvents: PointerEventPosting {
   public init() {}
 
   public var pointerLocation: CGPoint { CGEvent(source: nil)?.location ?? .zero }
+
+  public var secondsSinceUserInput: Double {
+    let types: [CGEventType] = [
+      .mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .keyDown, .scrollWheel,
+    ]
+    return types.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? 0
+  }
 
   public func post(_ event: PointerEvent) {
     let type: CGEventType =
@@ -86,6 +95,7 @@ public final class SystemPointerEvents: PointerEventPosting {
 
 public final class FakePointerEvents: PointerEventPosting {
   public var pointerLocation = CGPoint(x: 500, y: 500)
+  public var secondsSinceUserInput: Double = 60
   public private(set) var posted: [PointerEvent] = []
   public private(set) var warps: [CGPoint] = []
   public var onGestureEnd: ((_ start: CGPoint, _ end: CGPoint) -> Void)?
@@ -116,16 +126,35 @@ public protocol ItemMoving: AnyObject {
 public final class DragItemMover: ItemMoving {
   private let pointer: any PointerEventPosting
   private let eventInterval: Duration
+  private let quietWait: Duration
 
-  public init(pointer: any PointerEventPosting, eventInterval: Duration = .milliseconds(12)) {
+  /// `quietWait`: how long to wait for the person to leave the pointer and keyboard alone before
+  /// giving up on a drag. A synthesized drag is thrown off by real pointer movement (seen: every
+  /// move failed while the owner was working), and moving the pointer under someone's hand is rude.
+  public init(
+    pointer: any PointerEventPosting,
+    eventInterval: Duration = .milliseconds(12),
+    quietWait: Duration = .seconds(12)
+  ) {
     self.pointer = pointer
     self.eventInterval = eventInterval
+    self.quietWait = quietWait
+  }
+
+  private func waitForQuiet() async -> Bool {
+    let deadline = ContinuousClock.now + quietWait
+    while pointer.secondsSinceUserInput < 1.2 {
+      guard ContinuousClock.now < deadline else { return false }
+      try? await Task.sleep(for: .milliseconds(200))
+    }
+    return true
   }
 
   public func perform(_ move: ItemMove, items: [MenuBarItem]) async -> Bool {
     guard let item = items.first(where: { $0.id == move.item }), item.isOnScreen,
       let end = DragGesture.dropPoint(for: move.destination, in: items)
     else { return false }
+    guard await waitForQuiet() else { return false }
     let start = CGPoint(x: item.frame.midX, y: item.frame.midY)
     let restore = pointer.pointerLocation
     for event in DragGesture.events(from: start, to: end) {

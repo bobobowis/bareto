@@ -30,6 +30,24 @@ private func id(_ key: String) -> MenuItemID { SimulatedBar.id(key) }
 
 @MainActor
 @Suite struct DragItemMoverTests {
+  @Test func aDragWaitsForTheOwnerToLetGoAndGivesUpIfTheyDoNot() async {
+    let pointer = FakePointerEvents()
+    pointer.secondsSinceUserInput = 0
+    let mover = DragItemMover(pointer: pointer, eventInterval: .zero, quietWait: .milliseconds(300))
+    let items = [
+      MenuBarItem(
+        id: SimulatedBar.id("a"), title: "a", ownerName: "", pid: 1, frame: CGRect(x: 0, y: 0, width: 30, height: 24)),
+      MenuBarItem(
+        id: SimulatedBar.id("b"), title: "b", ownerName: "", pid: 1, frame: CGRect(x: 30, y: 0, width: 30, height: 24)),
+    ]
+    let move = ItemMove(item: SimulatedBar.id("a"), destination: .rightOf(SimulatedBar.id("b")))
+    #expect(await mover.perform(move, items: items) == false)
+    #expect(pointer.posted.isEmpty)
+    pointer.secondsSinceUserInput = 5
+    #expect(await mover.perform(move, items: items))
+    #expect(!pointer.posted.isEmpty)
+  }
+
   @Test func moverDragsTheItemAndRestoresThePointer() async {
     let bar = SimulatedBar([id("a"), id("b"), id("c")])
     let store = bar.makeStore()
