@@ -256,6 +256,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     model.$config
       .map(\.shelf.hidesItems)
       .removeDuplicates()
+      // Not in the middle of the change itself: adding and removing status items makes the
+      // system lay the bar out again, and the settings window is still being drawn.
+      .receive(on: DispatchQueue.main)
       .sink { [weak self] hides in
         self?.dividers.isEnabled = hides
         self?.store.scheduleRefresh(after: .seconds(1))

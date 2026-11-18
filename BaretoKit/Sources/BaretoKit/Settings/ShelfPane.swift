@@ -77,20 +77,27 @@ struct ShelfPane: View {
                 .frame(width: 18, height: 18)
                 Text(item.title)
                 Spacer()
-                Picker("Group of \(item.title)", selection: placement(of: item)) {
-                  if hides {
-                    Text("Menu bar").tag(ShelfPlacement.menuBar)
-                    Text("Hidden").tag(ShelfPlacement.ungrouped)
-                  } else {
-                    Text("No group").tag(ShelfPlacement.ungrouped)
+                // A menu of plain buttons, not a Picker: a Picker wrote the choice into the
+                // settings while SwiftUI was still drawing, which it does not allow, and the
+                // window's contents ended up out of place.
+                Menu {
+                  ForEach(choices, id: \.placement) { choice in
+                    Button {
+                      place(item, at: choice.placement)
+                    } label: {
+                      if choice.placement == placement(of: item) {
+                        Label(choice.title, systemImage: "checkmark")
+                      } else {
+                        Text(choice.title)
+                      }
+                    }
                   }
-                  ForEach(model.config.shelf.groups) { group in
-                    Text(group.name).tag(ShelfPlacement.group(group.id))
-                  }
+                } label: {
+                  Text(title(of: placement(of: item)))
                 }
-                .labelsHidden()
                 .frame(width: 170)
                 .disabled(busy)
+                .accessibilityLabel("Group of \(item.title)")
               }
               Divider()
             }
@@ -137,33 +144,40 @@ struct ShelfPane: View {
     store.sections.section(of: item.id).map { $0 != .shown } ?? false
   }
 
-  private func placement(of item: MenuBarItem) -> Binding<ShelfPlacement> {
-    Binding(
-      get: {
-        // While the item is on its way, the row shows where it is going.
-        desired[item.id]
-          ?? ShelfLayout.placement(
-            of: item.id,
-            isHidden: !hides || isHidden(item),
-            groups: model.config.shelf.groups
-          )
-      },
-      set: { new in
-        let wasHidden = isHidden(item)
-        model.config.shelf.groups = ShelfLayout.groups(model.config.shelf.groups, placing: item.id, at: new)
-        // Nothing moves unless Bareto is asked to hide items, and changing group needs no move
-        // either: the item is out of the bar already.
-        guard hides, wasHidden != (new != .menuBar) else { return }
-        frozen = frozen ?? liveItems
-        desired[item.id] = new
-        pending += 1
-        Task {
-          await editor.move(item.id, to: new == .menuBar ? .shown : .hidden)
-          desired[item.id] = nil
-          pending -= 1
-          if pending == 0 { frozen = nil }
-        }
-      }
-    )
+  private var choices: [(placement: ShelfPlacement, title: String)] {
+    let fixed: [(ShelfPlacement, String)] =
+      hides ? [(.menuBar, "Menu bar"), (.ungrouped, "Hidden")] : [(.ungrouped, "No group")]
+    return fixed + model.config.shelf.groups.map { (.group($0.id), $0.name) }
+  }
+
+  private func title(of placement: ShelfPlacement) -> String {
+    choices.first { $0.placement == placement }?.title ?? "No group"
+  }
+
+  private func placement(of item: MenuBarItem) -> ShelfPlacement {
+    // While the item is on its way, the row shows where it is going.
+    desired[item.id]
+      ?? ShelfLayout.placement(
+        of: item.id,
+        isHidden: !hides || isHidden(item),
+        groups: model.config.shelf.groups
+      )
+  }
+
+  private func place(_ item: MenuBarItem, at new: ShelfPlacement) {
+    let wasHidden = isHidden(item)
+    model.config.shelf.groups = ShelfLayout.groups(model.config.shelf.groups, placing: item.id, at: new)
+    // Nothing moves unless Bareto is asked to hide items, and changing group needs no move
+    // either: the item is out of the bar already.
+    guard hides, wasHidden != (new != .menuBar) else { return }
+    frozen = frozen ?? liveItems
+    desired[item.id] = new
+    pending += 1
+    Task {
+      await editor.move(item.id, to: new == .menuBar ? .shown : .hidden)
+      desired[item.id] = nil
+      pending -= 1
+      if pending == 0 { frozen = nil }
+    }
   }
 }

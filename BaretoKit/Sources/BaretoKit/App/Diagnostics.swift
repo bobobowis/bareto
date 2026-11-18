@@ -210,6 +210,20 @@ public enum Diagnostics {
       // Status items have windows too; they are tiny and all share one empty title.
       let file = view.bounds.width < 80 ? "\(name)-\(index).png" : "\(name).png"
       try? png.write(to: directory.appendingPathComponent(file), options: .atomic)
+      if view.bounds.width >= 80 {
+        // Where each view really sits, for layout faults a picture alone cannot explain.
+        var lines = ["window \(window.frame) contentLayoutRect \(window.contentLayoutRect)"]
+        func walk(_ view: NSView, _ depth: Int) {
+          guard depth < 9 else { return }
+          let kind = String(String(describing: type(of: view)).prefix(60))
+          lines.append(
+            String(repeating: "  ", count: depth) + "\(kind) frame=\(view.frame) bounds.origin=\(view.bounds.origin)")
+          for child in view.subviews.prefix(12) { walk(child, depth + 1) }
+        }
+        walk(view, 0)
+        try? lines.joined(separator: "\n").write(
+          to: directory.appendingPathComponent("\(name).frames.txt"), atomically: true, encoding: .utf8)
+      }
     }
   }
 
