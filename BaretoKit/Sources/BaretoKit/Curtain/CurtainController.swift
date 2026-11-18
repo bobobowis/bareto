@@ -20,6 +20,7 @@ final class CurtainController: NSObject {
   private var observers: [NSObjectProtocol] = []
   /// How often the marker has been seen to move, for diagnostics.
   private var markerMoves = 0
+  private var dragWatch: Timer?
 
   /// How often the picture behind the cover is taken again while a cover is up. Wallpapers that
   /// change through the day post no notification.
@@ -216,6 +217,21 @@ final class CurtainController: NSObject {
   private func windowMoved(_ window: ObjectIdentifier?) {
     guard let own = marker?.button?.window, window == ObjectIdentifier(own) else { return }
     markerMoves += 1
+    followMarker()
+  }
+
+  /// Moves the covers with the marker and reads the bar again, but never in the middle of a
+  /// drag: while a mouse button is down the user may be rearranging the bar, and Bareto keeps
+  /// its hands off until they let go.
+  private func followMarker() {
+    dragWatch?.invalidate()
+    dragWatch = nil
+    guard NSEvent.pressedMouseButtons == 0 else {
+      dragWatch = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { [weak self] _ in
+        Task { @MainActor in self?.followMarker() }
+      }
+      return
+    }
     layout()
     store.scheduleRefresh(after: .milliseconds(120))
   }
