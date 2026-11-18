@@ -3,7 +3,6 @@ import SwiftUI
 
 struct ProfilesPane: View {
   @EnvironmentObject private var model: AppModel
-  @EnvironmentObject private var editor: LayoutEditorModel
   @EnvironmentObject private var automation: AutomationCoordinator
   @EnvironmentObject private var hotkeys: HotkeyCenter
   @State private var selection: UUID?
@@ -61,21 +60,11 @@ struct ProfilesPane: View {
     return Form {
       Section {
         TextField("Name", text: $model.config.profiles[index].name)
-        LabeledContent("Items") {
-          Text(
-            "\(profile.layout.shown.count) shown, \(profile.layout.hidden.count) hidden, \(profile.layout.alwaysHidden.count) always hidden"
-          )
-        }
       }
       Section("Use") {
         HStack {
           Button("Switch to This Profile") { activate(profile) }
             .disabled(profile.id == model.config.activeProfileID)
-          Button("Save Current Menu Bar Here") {
-            model.config.profiles[index].layout = editor.layout
-            automation.invalidate()
-          }
-          .disabled(editor.layout.isEmpty)
         }
         KeyboardShortcuts.Recorder("Hotkey", name: .profile(profile.id))
           .onAppear { hotkeys.registerProfile(profile.id) }
@@ -100,9 +89,10 @@ struct ProfilesPane: View {
   }
 
   private func add(copyOf source: Profile?) {
-    let layout = source?.layout ?? editor.layout
     let name = source.map { "\($0.name) Copy" } ?? "Profile \(model.config.profiles.count + 1)"
-    let profile = Profile(name: name, layout: layout)
+    var profile = source ?? Profile(name: name)
+    profile.id = UUID()
+    profile.name = name
     model.config.profiles.append(profile)
     selection = profile.id
   }
@@ -120,6 +110,5 @@ struct ProfilesPane: View {
 
   private func activate(_ profile: Profile) {
     model.config.activeProfileID = profile.id
-    automation.invalidate()
   }
 }

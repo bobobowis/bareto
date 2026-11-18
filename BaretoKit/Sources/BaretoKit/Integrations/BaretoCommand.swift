@@ -2,15 +2,9 @@ import Foundation
 
 /// Everything Bareto can be told to do from outside: by URL, AppleScript, Shortcuts or Siri.
 public enum BaretoCommand: Equatable, Sendable {
-  case showItem(String)
-  case hideItem(String)
-  case toggleItem(String)
   case openItem(String)
   case switchProfile(String)
-  case revealHidden
-  case revealAll
-  case hideHidden
-  case toggleHidden
+  case toggleShelf
   case toggleSecondaryBar
   case showCommandBar
   case setFocus(Bool)
@@ -36,12 +30,9 @@ public enum CommandURL {
 
   /// Parses `bareto://…` links:
   ///
-  ///     bareto://profile/Focus          bareto://item/show?name=Dropbox
-  ///     bareto://reveal                 bareto://item/hide?name=Dropbox
-  ///     bareto://reveal?all             bareto://item/toggle?name=Dropbox
-  ///     bareto://hide                   bareto://item/open?name=Dropbox
-  ///     bareto://toggle                 bareto://focus?on=1
-  ///     bareto://secondary-bar          bareto://settings?pane=layout
+  ///     bareto://profile/Focus          bareto://item/open?name=Dropbox
+  ///     bareto://shelf                  bareto://focus?on=1
+  ///     bareto://secondary-bar          bareto://settings?pane=shelf
   ///     bareto://command-bar
   public static func parse(_ url: URL) -> BaretoCommand? {
     guard url.scheme?.lowercased() == scheme, let host = url.host?.lowercased() else { return nil }
@@ -58,15 +49,10 @@ public enum CommandURL {
       guard let verb = path.first?.lowercased(), let name = value("name") ?? path.dropFirst().first, !name.isEmpty
       else { return nil }
       switch verb {
-      case "show": return .showItem(name)
-      case "hide": return .hideItem(name)
-      case "toggle": return .toggleItem(name)
       case "open", "activate": return .openItem(name)
       default: return nil
       }
-    case "reveal": return query.contains { $0.name == "all" } ? .revealAll : .revealHidden
-    case "hide": return .hideHidden
-    case "toggle": return .toggleHidden
+    case "shelf": return .toggleShelf
     case "secondary-bar": return .toggleSecondaryBar
     case "command-bar": return .showCommandBar
     case "focus":
@@ -87,19 +73,11 @@ public enum CommandURL {
       components.queryItems = [URLQueryItem(name: "name", value: name)]
     }
     switch command {
-    case .showItem(let name): item("show", name)
-    case .hideItem(let name): item("hide", name)
-    case .toggleItem(let name): item("toggle", name)
     case .openItem(let name): item("open", name)
     case .switchProfile(let name):
       components.host = "profile"
       components.path = "/\(name)"
-    case .revealHidden: components.host = "reveal"
-    case .revealAll:
-      components.host = "reveal"
-      components.queryItems = [URLQueryItem(name: "all", value: nil)]
-    case .hideHidden: components.host = "hide"
-    case .toggleHidden: components.host = "toggle"
+    case .toggleShelf: components.host = "shelf"
     case .toggleSecondaryBar: components.host = "secondary-bar"
     case .showCommandBar: components.host = "command-bar"
     case .setFocus(let on):

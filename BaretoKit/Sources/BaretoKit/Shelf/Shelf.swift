@@ -1,6 +1,6 @@
 import Foundation
 
-/// A named set of hidden items, shown as one block in the Shelf.
+/// A named set of items, shown as one block in the Shelf and the Secondary Bar.
 public struct ShelfGroup: Codable, Equatable, Identifiable, Sendable {
   public var id: UUID
   public var name: String
@@ -13,26 +13,19 @@ public struct ShelfGroup: Codable, Equatable, Identifiable, Sendable {
   }
 }
 
-/// The Shelf: Bareto's own dropdown of the items kept out of the menu bar.
+/// The Shelf: Bareto's own dropdown of every menu bar item, in groups.
 public struct ShelfSettings: Codable, Equatable, Sendable {
-  /// Clicking the Bareto icon opens the Shelf instead of bringing the items back into the bar.
+  /// Clicking the Bareto icon opens the Shelf.
   public var openOnIconClick: Bool
   public var groups: [ShelfGroup]
-  /// Off by default: Bareto leaves the menu bar exactly as it is and the Shelf lists every item.
-  /// On, Bareto also takes the grouped items out of the bar, which it can only do by dragging
-  /// them (macOS offers no other way), and the Shelf lists what is out of the bar.
-  public var hidesItems: Bool
-
-  public init(openOnIconClick: Bool = true, groups: [ShelfGroup] = [], hidesItems: Bool = false) {
+  public init(openOnIconClick: Bool = true, groups: [ShelfGroup] = []) {
     self.openOnIconClick = openOnIconClick
     self.groups = groups
-    self.hidesItems = hidesItems
   }
 }
 
-/// Where the owner wants an item: in the menu bar, or out of it in one of the Shelf's blocks.
+/// Which of the Shelf's blocks an item is filed under.
 public enum ShelfPlacement: Hashable, Sendable {
-  case menuBar
   case ungrouped
   case group(UUID)
 }
@@ -47,11 +40,10 @@ public struct ShelfSection: Equatable, Identifiable, Sendable {
 public enum ShelfLayout {
   public static let ungroupedTitle = "Other"
 
-  /// The Shelf's blocks: each group with the hidden items it names, in the group's order, then
-  /// the hidden items no group names. Empty blocks are left out. A group only ever shows items
-  /// that really are out of the bar.
-  public static func sections(hidden: [MenuBarItem], groups: [ShelfGroup]) -> [ShelfSection] {
-    var remaining = hidden
+  /// The Shelf's blocks: each group with the items it names, in the group's order, then the
+  /// items no group names. Empty blocks are left out.
+  public static func sections(items: [MenuBarItem], groups: [ShelfGroup]) -> [ShelfSection] {
+    var remaining = items
     var sections: [ShelfSection] = []
     for group in groups {
       let members = group.members.compactMap { id in remaining.first { $0.id == id } }
@@ -68,8 +60,7 @@ public enum ShelfLayout {
     return sections
   }
 
-  public static func placement(of id: MenuItemID, isHidden: Bool, groups: [ShelfGroup]) -> ShelfPlacement {
-    guard isHidden else { return .menuBar }
+  public static func placement(of id: MenuItemID, groups: [ShelfGroup]) -> ShelfPlacement {
     if let group = groups.first(where: { $0.members.contains(id) }) { return .group(group.id) }
     return .ungrouped
   }

@@ -14,10 +14,10 @@ import Testing
   @Test func unversionedFileIsTreatedAsVersionZero() throws {
     let json: ConfigJSON = ["revealOnHover": true, "hoverDelay": 0.5]
     let result = try ConfigMigrator.standard.migrate(json)
-    let general = try #require(result["general"] as? ConfigJSON)
-    #expect(general["revealOnHover"] as? Bool == true)
-    #expect(general["hoverDelay"] as? Double == 0.5)
-    #expect(general["revealOnClick"] as? Bool == true)
+    // The reveal options are gone; the hover delay now belongs to the Secondary Bar.
+    let secondaryBar = try #require(result["secondaryBar"] as? ConfigJSON)
+    #expect(secondaryBar["hoverDelay"] as? Double == 0.5)
+    #expect(result["general"] == nil)
     #expect(result["revealOnHover"] == nil)
     #expect(result["schemaVersion"] as? Int == AppConfig.currentSchemaVersion)
   }
@@ -55,23 +55,19 @@ import Testing
     let config = try FileConfigStore.decode(Data(v1.utf8))
     #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
     #expect(config.hasCompletedOnboarding)
-    #expect(config.general.autoRehideDelay == 7)
-    #expect(config.general.newItemPlacement == .hidden)
+    #expect(config.secondaryBar.hoverDelay == 0.4)
     #expect(config.profiles.map(\.name) == ["Default"])
     #expect(config.activeProfileID == AppConfig.defaultProfileID)
-    #expect(config.activeProfile.layout.isEmpty)
-    #expect(config.itemOptions.isEmpty)
   }
 
-  @Test func versionTwoGainsSecondaryBarNotchAndCommandBarSettings() throws {
+  @Test func versionTwoGainsSecondaryBarAndCommandBarSettings() throws {
     var json = try #require(
       JSONSerialization.jsonObject(with: FileConfigStore.encode(AppConfig())) as? ConfigJSON)
     json["schemaVersion"] = 2
-    for key in ["secondaryBar", "notch", "commandBar"] { json.removeValue(forKey: key) }
+    for key in ["secondaryBar", "commandBar"] { json.removeValue(forKey: key) }
     let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
     #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
     #expect(config.secondaryBar == SecondaryBarSettings())
-    #expect(config.notch == NotchSettings())
     #expect(config.commandBar == CommandBarSettings())
   }
 
@@ -117,6 +113,48 @@ import Testing
     #expect(config.widgets.isEmpty)
   }
 
+  @Test func versionEightLosesEverythingAboutHiding() throws {
+    let item: ConfigJSON = ["bundleID": "com.a", "key": "x"]
+    var current = AppConfig()
+    current.shelf.groups = [ShelfGroup(name: "TF", members: [MenuItemID(bundleID: "com.a", key: "x")])]
+    current.secondaryBar.placement = .left
+    current.triggers = [Trigger(name: "T", conditions: [.focus], actions: [.profile(AppConfig.defaultProfileID)])]
+    var json = try #require(JSONSerialization.jsonObject(with: FileConfigStore.encode(current)) as? ConfigJSON)
+    // Dressed up as the file version 8 wrote.
+    json["schemaVersion"] = 8
+    json["general"] = ["revealOnClick": true, "hoverDelay": 0.6, "newItemPlacement": "hidden"] as ConfigJSON
+    json["notch"] = ["showBlockedInSecondaryBar": true, "hideBlockedAutomatically": false] as ConfigJSON
+    json["itemOptions"] = [["id": item, "showOnUpdate": true, "showOnUpdateDuration": 5] as ConfigJSON]
+    var secondaryBar = try #require(json["secondaryBar"] as? ConfigJSON)
+    secondaryBar.removeValue(forKey: "hoverDelay")
+    secondaryBar["includeAlwaysHidden"] = true
+    json["secondaryBar"] = secondaryBar
+    var shelf = try #require(json["shelf"] as? ConfigJSON)
+    shelf["hidesItems"] = true
+    json["shelf"] = shelf
+    var profiles = try #require(json["profiles"] as? [ConfigJSON])
+    profiles[0]["layout"] = ["shown": [Any](), "hidden": [item], "alwaysHidden": [Any]()] as ConfigJSON
+    json["profiles"] = profiles
+    var triggers = try #require(json["triggers"] as? [ConfigJSON])
+    let actions = try #require(triggers[0]["actions"] as? [ConfigJSON])
+    triggers[0]["actions"] = [["hide": ["_0": [item]]] as ConfigJSON, ["show": ["_0": [item]]] as ConfigJSON] + actions
+    json["triggers"] = triggers
+
+    let migrated = try ConfigMigrator.standard.migrate(json)
+    #expect(migrated["general"] == nil)
+    #expect(migrated["notch"] == nil)
+    #expect(migrated["itemOptions"] == nil)
+    #expect((migrated["shelf"] as? ConfigJSON)?["hidesItems"] == nil)
+    #expect((migrated["profiles"] as? [ConfigJSON])?.first?["layout"] == nil)
+
+    let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
+    #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
+    #expect(config.shelf.groups == current.shelf.groups)
+    #expect(config.secondaryBar.placement == .left)
+    #expect(config.secondaryBar.hoverDelay == 0.6)
+    #expect(config.triggers.first?.actions == [.profile(AppConfig.defaultProfileID)])
+  }
+
   @Test func everyVersionBelowCurrentHasAMigration() {
     for version in 0..<AppConfig.currentSchemaVersion {
       #expect(ConfigMigrations.all.contains { $0.fromVersion == version }, "no migration from v\(version)")
@@ -139,13 +177,13 @@ import Testing
     #expect(config.profiles.map(\.name) == ["Renamed"])
   }
 
-  @Test func defaultItemOptionsAreNotStored() {
+  @Test func aFullConfigSurvivesEncoding() throws {
     var config = AppConfig()
     let item = MenuItemID(bundleID: "com.example", key: "a")
     config.triggers = [
       Trigger(
         name: "Unplugged", conditions: [.battery(.onBattery), .schedule(Schedule())],
-        actions: [.show([item]), .profile(AppConfig.defaultProfileID)])
+        actions: [.profile(AppConfig.defaultProfileID)])
     ]
     config.activeProfile.menuBarStyle = BarStyle(kind: .gradient, borderWidth: 1, cornerRadius: 9, inset: true)
     config.activeProfile.spacing = .tiny
@@ -157,11 +195,8 @@ import Testing
         signature: DisplaySignature([DisplayDescriptor(width: 1512, height: 982, isBuiltIn: true)]),
         profileID: AppConfig.defaultProfileID)
     ]
-    config.setOptions(ItemOptions(id: item, showOnUpdate: true))
-    #expect(config.options(for: item).showOnUpdate)
-    config.setOptions(ItemOptions(id: item))
-    #expect(config.itemOptions.isEmpty)
-    #expect(!config.options(for: item).showOnUpdate)
+    config.shelf.groups = [ShelfGroup(name: "Work", members: [item])]
+    #expect(try FileConfigStore.decode(FileConfigStore.encode(config)) == config)
   }
 }
 
@@ -180,13 +215,11 @@ import Testing
     defer { try? FileManager.default.removeItem(at: directory) }
     var config = AppConfig()
     config.hasCompletedOnboarding = true
-    config.general.revealOnHover = true
-    config.general.autoRehideDelay = 3
-    config.general.newItemPlacement = .hidden
+    config.secondaryBar.showOnHover = true
+    config.secondaryBar.hoverDelay = 3
     let item = MenuItemID(bundleID: "com.example.sync", key: "status")
-    config.activeProfile.layout.place(item, in: .hidden)
+    config.shelf.groups = [ShelfGroup(name: "Sync", members: [item])]
     config.profiles.append(Profile(name: "Focus"))
-    config.setOptions(ItemOptions(id: item, showOnUpdate: true, showOnUpdateDuration: 8))
     try FileConfigStore(directory: directory).save(config)
     #expect(FileConfigStore(directory: directory).load() == config)
   }
@@ -195,12 +228,11 @@ import Testing
     let directory = temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let legacy = #"{"revealOnScroll": true, "autoRehideDelay": 4}"#
+    let legacy = #"{"revealOnScroll": true, "hoverDelay": 4}"#
     let store = FileConfigStore(directory: directory)
     try Data(legacy.utf8).write(to: store.fileURL)
     let loaded = store.load()
-    #expect(loaded.general.revealOnScroll)
-    #expect(loaded.general.autoRehideDelay == 4)
+    #expect(loaded.secondaryBar.hoverDelay == 4)
     #expect(loaded.schemaVersion == AppConfig.currentSchemaVersion)
   }
 

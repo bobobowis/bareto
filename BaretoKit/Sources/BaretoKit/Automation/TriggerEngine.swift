@@ -1,19 +1,17 @@
 import Foundation
 
-/// What the menu bar should look like right now.
+/// Which profile is in force right now, and why.
 public struct DesiredBarState: Equatable, Sendable {
   public var profileID: UUID
-  public var layout: BarLayout
   public var activeTriggers: [UUID]
 }
 
 /// A lasting change a one-shot trigger makes to the user's own setup.
 public enum PermanentChange: Equatable, Sendable {
   case selectProfile(UUID)
-  case moveItems([MenuItemID], to: MenuBarSection)
 }
 
-/// Decides the bar's state from the user's setup and the facts of the moment.
+/// Decides the profile in force from the user's setup and the facts of the moment.
 ///
 /// Layers, lowest first: the profile the user selected; a profile paired with the current
 /// display setup; then each active reverting trigger in list order, so a later trigger wins
@@ -37,13 +35,7 @@ public struct TriggerEngine: Sendable {
 
     var permanent: [PermanentChange] = []
     for trigger in entered where !trigger.revertOnExit {
-      for action in trigger.actions {
-        switch action {
-        case .profile(let id): permanent.append(.selectProfile(id))
-        case .show(let ids): permanent.append(.moveItems(ids, to: .shown))
-        case .hide(let ids): permanent.append(.moveItems(ids, to: .hidden))
-        }
-      }
+      for case .profile(let id) in trigger.actions { permanent.append(.selectProfile(id)) }
     }
 
     func profile(_ id: UUID) -> Profile? { profiles.first { $0.id == id } }
@@ -61,21 +53,8 @@ public struct TriggerEngine: Sendable {
         if let switched = profile(id) { effective = switched }
       }
     }
-    var layout = effective.layout
-    for case .moveItems(let ids, let section) in permanent {
-      for id in ids { layout.place(id, in: section) }
-    }
-    for trigger in reverting {
-      for action in trigger.actions {
-        switch action {
-        case .show(let ids): for id in ids { layout.place(id, in: .shown, at: 0) }
-        case .hide(let ids): for id in ids { layout.place(id, in: .hidden) }
-        case .profile: break
-        }
-      }
-    }
     return (
-      DesiredBarState(profileID: effective.id, layout: layout, activeTriggers: active.map(\.id)),
+      DesiredBarState(profileID: effective.id, activeTriggers: active.map(\.id)),
       permanent
     )
   }

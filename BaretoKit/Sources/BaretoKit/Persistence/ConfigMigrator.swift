@@ -52,8 +52,35 @@ public struct ConfigMigrator: Sendable {
 
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
-    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8,
+    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9,
   ]
+
+  /// Version 9 drops everything that took items out of the menu bar: the hidden sections, the
+  /// saved layouts, and the settings and trigger actions that drove them. Bareto now leaves the
+  /// bar alone.
+  static let v8ToV9 = ConfigMigration(fromVersion: 8) { json in
+    let general = json.removeValue(forKey: "general") as? ConfigJSON
+    json.removeValue(forKey: "notch")
+    json.removeValue(forKey: "itemOptions")
+    var secondaryBar = json["secondaryBar"] as? ConfigJSON ?? [:]
+    secondaryBar.removeValue(forKey: "includeAlwaysHidden")
+    // The pause before a hover counts was a general setting; only the Secondary Bar uses it now.
+    secondaryBar["hoverDelay"] = general?["hoverDelay"] ?? secondaryBar["hoverDelay"] ?? 0.25
+    json["secondaryBar"] = secondaryBar
+    var shelf = json["shelf"] as? ConfigJSON ?? [:]
+    shelf.removeValue(forKey: "hidesItems")
+    json["shelf"] = shelf
+    json["profiles"] = (json["profiles"] as? [ConfigJSON] ?? []).map { profile -> ConfigJSON in
+      var profile = profile
+      profile.removeValue(forKey: "layout")
+      return profile
+    }
+    json["triggers"] = (json["triggers"] as? [ConfigJSON] ?? []).map { trigger -> ConfigJSON in
+      var trigger = trigger
+      trigger["actions"] = (trigger["actions"] as? [ConfigJSON] ?? []).filter { $0["profile"] != nil }
+      return trigger
+    }
+  }
 
   /// Version 8 adds the switch for taking items out of the bar. It starts off: from now on
   /// Bareto leaves the bar alone unless asked.
@@ -65,7 +92,7 @@ public enum ConfigMigrations {
 
   /// Version 7 adds the Shelf and its groups.
   static let v6ToV7 = ConfigMigration(fromVersion: 6) { json in
-    json["shelf"] = json["shelf"] ?? defaults(ShelfSettings())
+    json["shelf"] = json["shelf"] ?? ["openOnIconClick": true, "groups": [Any]()] as ConfigJSON
   }
 
   /// Version 6 adds widgets.
@@ -94,10 +121,9 @@ public enum ConfigMigrations {
     json["profilePairings"] = json["profilePairings"] ?? [Any]()
   }
 
-  /// Version 3 adds the Secondary Bar, notch and Command Bar settings.
+  /// Version 3 adds the Secondary Bar and Command Bar settings.
   static let v2ToV3 = ConfigMigration(fromVersion: 2) { json in
     json["secondaryBar"] = json["secondaryBar"] ?? defaults(SecondaryBarSettings())
-    json["notch"] = json["notch"] ?? defaults(NotchSettings())
     json["commandBar"] = json["commandBar"] ?? defaults(CommandBarSettings())
   }
 
@@ -129,18 +155,12 @@ public enum ConfigMigrations {
   /// Version 0 was the pre-release flat layout: reveal options sat at the top level.
   static let v0ToV1 = ConfigMigration(fromVersion: 0) { json in
     var general = json["general"] as? ConfigJSON ?? [:]
-    let defaults = GeneralSettings()
-    let moved: [(String, Any)] = [
-      ("revealOnClick", defaults.revealOnClick),
-      ("revealOnHover", defaults.revealOnHover),
-      ("hoverDelay", defaults.hoverDelay),
-      ("revealOnScroll", defaults.revealOnScroll),
-      ("autoRehide", defaults.autoRehide),
-      ("autoRehideDelay", defaults.autoRehideDelay),
-      ("newItemPlacement", defaults.newItemPlacement.rawValue),
+    let moved = [
+      "revealOnClick", "revealOnHover", "hoverDelay", "revealOnScroll", "autoRehide", "autoRehideDelay",
+      "newItemPlacement",
     ]
-    for (key, fallback) in moved {
-      general[key] = json.removeValue(forKey: key) ?? general[key] ?? fallback
+    for key in moved {
+      if let value = json.removeValue(forKey: key) ?? general[key] { general[key] = value }
     }
     json["general"] = general
     json["hasCompletedOnboarding"] = json["hasCompletedOnboarding"] ?? false

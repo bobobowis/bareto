@@ -20,8 +20,8 @@ import Testing
 
   @Test func configChangesArePersisted() {
     let (model, store, _, _) = makeModel()
-    model.config.general.revealOnHover = true
-    #expect(store.load().general.revealOnHover)
+    model.config.secondaryBar.showOnHover = true
+    #expect(store.load().secondaryBar.showOnHover)
   }
 
   @Test func requiredPermissionGatesReadiness() {

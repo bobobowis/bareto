@@ -16,24 +16,24 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
 
   @Test func groupsComeFirstInTheirOwnOrderThenWhatIsLeft() {
     let work = ShelfGroup(name: "Work", members: [pass.id, vpn.id])
-    let sections = ShelfLayout.sections(hidden: [vpn, drive, pass, zoom], groups: [work])
+    let sections = ShelfLayout.sections(items: [vpn, drive, pass, zoom], groups: [work])
     #expect(sections.map(\.title) == ["Work", "Other"])
     #expect(sections[0].items.map(\.title) == ["pass", "vpn"])
     #expect(sections[1].items.map(\.title) == ["drive", "zoom"])
   }
 
-  @Test func aGroupOnlyShowsItemsThatAreReallyHidden() {
+  @Test func aGroupOnlyShowsItemsThatExistAndEmptyGroupsAreLeftOut() {
     let work = ShelfGroup(name: "Work", members: [pass.id, vpn.id])
-    let sections = ShelfLayout.sections(hidden: [vpn], groups: [work, ShelfGroup(name: "Empty")])
+    let sections = ShelfLayout.sections(items: [vpn], groups: [work, ShelfGroup(name: "Empty")])
     #expect(sections.map(\.title) == ["Work"])
     #expect(sections[0].items.map(\.title) == ["vpn"])
   }
 
   @Test func withoutGroupsThereIsOneUntitledBlock() {
-    let sections = ShelfLayout.sections(hidden: [vpn, pass], groups: [])
+    let sections = ShelfLayout.sections(items: [vpn, pass], groups: [])
     #expect(sections.count == 1)
     #expect(sections[0].title.isEmpty)
-    #expect(ShelfLayout.sections(hidden: [], groups: [ShelfGroup(name: "Work")]).isEmpty)
+    #expect(ShelfLayout.sections(items: [], groups: [ShelfGroup(name: "Work")]).isEmpty)
   }
 
   @Test func anItemIsInOneGroupAtMost() {
@@ -42,12 +42,10 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
     var groups = ShelfLayout.groups([work, dev], placing: pass.id, at: .group(dev.id))
     #expect(groups[0].members.isEmpty)
     #expect(groups[1].members == [pass.id])
-    #expect(ShelfLayout.placement(of: pass.id, isHidden: true, groups: groups) == .group(dev.id))
+    #expect(ShelfLayout.placement(of: pass.id, groups: groups) == .group(dev.id))
     groups = ShelfLayout.groups(groups, placing: pass.id, at: .ungrouped)
     #expect(groups.allSatisfy { $0.members.isEmpty })
-    #expect(ShelfLayout.placement(of: pass.id, isHidden: true, groups: groups) == .ungrouped)
-    // An item that is in the menu bar is there whatever a group still says.
-    #expect(ShelfLayout.placement(of: pass.id, isHidden: false, groups: [work]) == .menuBar)
+    #expect(ShelfLayout.placement(of: pass.id, groups: groups) == .ungrouped)
   }
 
   @Test func iconsWrapIntoRows() {
@@ -58,30 +56,22 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
 
 @MainActor
 @Suite struct ShelfModelTests {
-  private func make(hides: Bool) -> ShelfModel {
-    let bar = SimulatedBar([SimulatedBar.id("tucked"), BaretoItems.hiddenDivider, SimulatedBar.id("inbar")])
+  @Test func everyOtherAppsItemIsListedAndBaretosOwnAreNot() {
+    let bar = SimulatedBar([SimulatedBar.id("a"), BaretoItems.appIcon, SimulatedBar.id("b")])
     let store = bar.makeStore()
     store.refresh()
-    return ShelfModel(store: store) { ShelfSettings(hidesItems: hides) }
-  }
-
-  @Test func leftAloneTheBarIsListedInFull() {
-    let model = make(hides: false)
+    let work = ShelfGroup(name: "Work", members: [SimulatedBar.id("b")])
+    let model = ShelfModel(store: store) { ShelfSettings(groups: [work]) }
     model.reload()
-    #expect(model.sections.flatMap(\.items).map(\.id.key) == ["tucked", "inbar"])
-  }
-
-  @Test func whenBaretoHidesItemsOnlyThoseOutOfTheBarAreListed() {
-    let model = make(hides: true)
-    model.reload()
-    #expect(model.sections.flatMap(\.items).map(\.id.key) == ["tucked"])
+    #expect(model.sections.map(\.title) == ["Work", "Other"])
+    #expect(model.sections.flatMap(\.items).map(\.id.key) == ["b", "a"])
   }
 }
 
 @MainActor
 @Suite struct ShelfItemOpenerTests {
   private func make() -> (ShelfItemOpener, SimulatedBar, MenuBarItemStore, () -> [MenuItemID]) {
-    let bar = SimulatedBar([SimulatedBar.id("dropbox"), BaretoItems.hiddenDivider, SimulatedBar.id("clock")])
+    let bar = SimulatedBar([SimulatedBar.id("dropbox"), BaretoItems.appIcon, SimulatedBar.id("clock")])
     let store = bar.makeStore()
     store.refresh()
     var opened: [MenuItemID] = []
@@ -130,16 +120,16 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
     let shelf = try #require(json["shelf"] as? ConfigJSON)
     #expect(shelf["openOnIconClick"] as? Bool == true)
     #expect((shelf["groups"] as? [Any])?.isEmpty == true)
-    #expect(shelf["hidesItems"] as? Bool == false)
+    #expect(shelf["hidesItems"] == nil)
   }
 
-  @Test func versionSevenFilesKeepTheirGroupsAndStopHiding() throws {
+  @Test func versionSevenFilesKeepTheirGroups() throws {
     let group: ConfigJSON = ["id": UUID().uuidString, "name": "Work", "members": [Any]()]
     var json: ConfigJSON = ["schemaVersion": 7, "shelf": ["openOnIconClick": true, "groups": [group]]]
     json = try ConfigMigrator.standard.migrate(json)
     let shelf = try #require(json["shelf"] as? ConfigJSON)
     #expect((shelf["groups"] as? [ConfigJSON])?.first?["name"] as? String == "Work")
-    #expect(shelf["hidesItems"] as? Bool == false)
+    #expect(shelf["hidesItems"] == nil)
   }
 
   @Test func groupsSurviveARoundTrip() throws {

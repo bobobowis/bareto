@@ -55,22 +55,20 @@ import Testing
     #expect(ItemIdentity.identify(raws).map(\.title) == ["Alpha", "Beta Status", "Beta Sync", "Gamma"])
   }
 
-  @Test func ownItemsThatCannotBeNamedCountAsStructure() {
+  @Test func ownItemsThatCannotBeNamedAreNeverAUsersItem() {
     let raws = [RawMenuItem(bundleID: BaretoItems.bundleID, ownerName: "Bareto", pid: 9)]
-    #expect(ItemIdentity.identify(raws).first?.baretoKind == .filler)
-    #expect(SectionResolver.resolve(ItemIdentity.identify(raws)).shown.isEmpty)
+    #expect(ItemIdentity.identify(raws).first?.baretoKind != nil)
   }
 
   @Test func ownItemsAreRecognized() {
     let raws = [
-      RawMenuItem(
-        bundleID: BaretoItems.bundleID, ownerName: "Bareto", pid: 9, identifier: BaretoItems.hiddenDivider.key),
-      RawMenuItem(bundleID: BaretoItems.bundleID, ownerName: "Bareto", pid: 9, identifier: "filler.1"),
-      RawMenuItem(bundleID: "com.other", ownerName: "Other", pid: 3, identifier: BaretoItems.hiddenDivider.key),
+      RawMenuItem(bundleID: BaretoItems.bundleID, ownerName: "Bareto", pid: 9, identifier: BaretoItems.appIcon.key),
+      RawMenuItem(bundleID: BaretoItems.bundleID, ownerName: "Bareto", pid: 9, identifier: "widget.1"),
+      RawMenuItem(bundleID: "com.other", ownerName: "Other", pid: 3, identifier: BaretoItems.appIcon.key),
     ]
     let items = ItemIdentity.identify(raws)
-    #expect(items.map(\.baretoKind) == [.hiddenDivider, .filler, nil])
-    #expect(items[0].id == BaretoItems.hiddenDivider)
+    #expect(items.map(\.baretoKind) == [.appIcon, .widget, nil])
+    #expect(items[0].id == BaretoItems.appIcon)
   }
 
   @Test func relinkMatchesASingleRenamedItem() {

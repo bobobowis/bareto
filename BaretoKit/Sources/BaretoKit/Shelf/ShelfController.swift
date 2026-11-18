@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Shows and hides the Shelf: the panel under the Bareto icon with the hidden items in groups.
+/// Shows and hides the Shelf: the panel under the Bareto icon with every menu bar item in groups.
 @MainActor
 final class ShelfController {
   private let model: ShelfModel
@@ -107,7 +107,7 @@ struct ShelfView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if model.sections.isEmpty {
-        Text("Nothing is hidden yet.")
+        Text("No menu bar items found.")
           .font(.callout)
           .foregroundStyle(.secondary)
       }

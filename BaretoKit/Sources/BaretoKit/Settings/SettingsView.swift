@@ -3,7 +3,6 @@ import SwiftUI
 enum SettingsPane: String, CaseIterable, Identifiable {
   case general
   case shelf
-  case layout
   case secondaryBar
   case commandBar
   case appearance
@@ -11,7 +10,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case profiles
   case triggers
   case widgets
-  case notch
   case integrations
   case about
 
@@ -21,7 +19,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     switch self {
     case .general: "General"
     case .shelf: "Items and Groups"
-    case .layout: "Menu Bar Layout"
     case .secondaryBar: "Secondary Bar"
     case .commandBar: "Command Bar"
     case .appearance: "Appearance"
@@ -29,7 +26,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .profiles: "Profiles"
     case .triggers: "Triggers"
     case .widgets: "Widgets"
-    case .notch: "Notch"
     case .integrations: "Integrations"
     case .about: "About"
     }
@@ -39,7 +35,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     switch self {
     case .general: "gearshape"
     case .shelf: "square.grid.3x2"
-    case .layout: "menubar.rectangle"
     case .secondaryBar: "rectangle.bottomthird.inset.filled"
     case .commandBar: "command"
     case .appearance: "paintbrush"
@@ -47,7 +42,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .profiles: "square.stack.3d.up"
     case .triggers: "bolt"
     case .widgets: "gauge.with.dots.needle.33percent"
-    case .notch: "macbook"
     case .integrations: "puzzlepiece.extension"
     case .about: "info.circle"
     }
@@ -106,7 +100,6 @@ struct SettingsView: View {
     switch pane {
     case .general: GeneralPane()
     case .shelf: ShelfPane()
-    case .layout: LayoutPane()
     case .secondaryBar: SecondaryBarPane()
     case .commandBar: CommandBarPane()
     case .appearance: AppearancePane()
@@ -114,7 +107,6 @@ struct SettingsView: View {
     case .profiles: ProfilesPane()
     case .triggers: TriggersPane()
     case .widgets: WidgetsPane()
-    case .notch: NotchPane()
     case .integrations: IntegrationsPane()
     case .about: AboutPane()
     }

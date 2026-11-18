@@ -64,7 +64,7 @@ struct AppearancePane: View {
           GroupRow(group: $group) { model.config.groups.removeAll { $0.id == group.id } }
         }
         Button("Add Group") { model.config.groups.append(ItemGroup(name: "Group \(model.config.groups.count + 1)")) }
-        Text("A group is one icon that opens a strip with its items. Keep those items in the always-hidden section.")
+        Text("A group is one icon in the menu bar that opens a strip with its items.")
           .font(.callout)
           .foregroundStyle(.secondary)
       }

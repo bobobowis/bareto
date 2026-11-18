@@ -131,7 +131,7 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
         .schedule(Schedule()), .displays(.matches(DisplaySignature([laptop]))),
         .script(ScriptCondition(command: "true")), .location(LocationCondition(name: "A", latitude: 1, longitude: 2)),
       ],
-      actions: [.show([id("vpn")]), .hide([id("clock")]), .profile(UUID())],
+      actions: [.profile(UUID())],
       revertOnExit: false
     )
     let decoded = try JSONDecoder().decode(Trigger.self, from: JSONEncoder().encode(trigger))
@@ -140,11 +140,10 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
 }
 
 @Suite struct TriggerEngineTests {
-  private let working = Profile(
-    name: "Working", layout: BarLayout(shown: [id("clock")], hidden: [id("vpn"), id("battery")]))
-  private let focus = Profile(
-    name: "Focus", layout: BarLayout(shown: [], hidden: [id("clock"), id("vpn"), id("battery")]))
-  private var profiles: [Profile] { [working, focus] }
+  private let working = Profile(name: "Working")
+  private let focus = Profile(name: "Focus")
+  private let travel = Profile(name: "Travel")
+  private var profiles: [Profile] { [working, focus, travel] }
 
   private func run(
     _ engine: inout TriggerEngine,
@@ -166,35 +165,8 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
     var engine = TriggerEngine()
     let result = run(&engine, triggers: [], facts: SystemFacts())
     #expect(result.state.profileID == working.id)
-    #expect(result.state.layout == working.layout)
+    #expect(result.state.activeTriggers.isEmpty)
     #expect(result.permanent.isEmpty)
-  }
-
-  @Test func showBatteryWhenUnplugged() {
-    var engine = TriggerEngine()
-    let trigger = Trigger(name: "Battery", conditions: [.battery(.onBattery)], actions: [.show([id("battery")])])
-    let unplugged = run(&engine, triggers: [trigger], facts: facts { $0.onBattery = true })
-    #expect(unplugged.state.layout.shown == [id("battery"), id("clock")])
-    #expect(unplugged.state.layout.hidden == [id("vpn")])
-    #expect(unplugged.state.activeTriggers == [trigger.id])
-    let pluggedIn = run(&engine, triggers: [trigger], facts: SystemFacts())
-    #expect(pluggedIn.state.layout == working.layout)
-  }
-
-  @Test func showVPNOnPublicWiFiAndMicInMeetings() {
-    var engine = TriggerEngine()
-    let vpn = Trigger(name: "VPN", conditions: [.wifi(.untrusted(trusted: ["Home"]))], actions: [.show([id("vpn")])])
-    let hideClock = Trigger(name: "Meeting", conditions: [.microphoneInUse], actions: [.hide([id("clock")])])
-    let result = run(
-      &engine,
-      triggers: [vpn, hideClock],
-      facts: facts {
-        $0.ssid = "Airport"
-        $0.microphoneInUse = true
-      }
-    )
-    #expect(result.state.layout.shown == [id("vpn")])
-    #expect(result.state.layout.hidden == [id("battery"), id("clock")])
   }
 
   @Test func aProfileTriggerSwitchesAndReverts() {
@@ -202,7 +174,7 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
     let trigger = Trigger(name: "Focus", conditions: [.focus], actions: [.profile(focus.id)])
     let on = run(&engine, triggers: [trigger], facts: facts { $0.focusOn = true })
     #expect(on.state.profileID == focus.id)
-    #expect(on.state.layout == focus.layout)
+    #expect(on.state.activeTriggers == [trigger.id])
     #expect(on.permanent.isEmpty)
     let off = run(&engine, triggers: [trigger], facts: SystemFacts())
     #expect(off.state.profileID == working.id)
@@ -210,11 +182,11 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
 
   @Test func laterTriggersWinOverEarlierOnes() {
     var engine = TriggerEngine()
-    let show = Trigger(name: "Show", conditions: [.focus], actions: [.show([id("vpn")])])
-    let hide = Trigger(name: "Hide", conditions: [.focus], actions: [.hide([id("vpn")])])
+    let toFocus = Trigger(name: "Focus", conditions: [.focus], actions: [.profile(focus.id)])
+    let toTravel = Trigger(name: "Travel", conditions: [.focus], actions: [.profile(travel.id)])
     let now = facts { $0.focusOn = true }
-    #expect(run(&engine, triggers: [show, hide], facts: now).state.layout.hidden.contains(id("vpn")))
-    #expect(run(&engine, triggers: [hide, show], facts: now).state.layout.shown.contains(id("vpn")))
+    #expect(run(&engine, triggers: [toFocus, toTravel], facts: now).state.profileID == travel.id)
+    #expect(run(&engine, triggers: [toTravel, toFocus], facts: now).state.profileID == focus.id)
   }
 
   @Test func aDisplayPairingAppliesItsProfileAndTriggersStillLayerOnTop() {
@@ -224,9 +196,9 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
     let paired = run(&engine, triggers: [], facts: docked, pairings: [pairing])
     #expect(paired.state.profileID == focus.id)
     let trigger = Trigger(
-      name: "Battery", conditions: [.displays(.externalConnected)], actions: [.show([id("battery")])])
+      name: "Docked", conditions: [.displays(.externalConnected)], actions: [.profile(travel.id)])
     let layered = run(&engine, triggers: [trigger], facts: docked, pairings: [pairing])
-    #expect(layered.state.layout.shown == [id("battery")])
+    #expect(layered.state.profileID == travel.id)
     let undocked = run(&engine, triggers: [trigger], facts: facts { $0.displays = [laptop] }, pairings: [pairing])
     #expect(undocked.state.profileID == working.id)
   }
@@ -236,7 +208,7 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
     let trigger = Trigger(
       name: "Evening",
       conditions: [.schedule(Schedule(weekdays: [2], startMinute: 1080, endMinute: 1320))],
-      actions: [.profile(focus.id), .hide([id("clock")])],
+      actions: [.profile(focus.id)],
       revertOnExit: false
     )
     let evening = facts {
@@ -244,7 +216,7 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
       $0.minuteOfDay = 1100
     }
     let entered = run(&engine, triggers: [trigger], facts: evening)
-    #expect(entered.permanent == [.selectProfile(focus.id), .moveItems([id("clock")], to: .hidden)])
+    #expect(entered.permanent == [.selectProfile(focus.id)])
     #expect(entered.state.profileID == focus.id)
     let stillInside = run(&engine, triggers: [trigger], facts: evening, selected: focus.id)
     #expect(stillInside.permanent.isEmpty)
@@ -252,7 +224,7 @@ private let monitor = DisplayDescriptor(width: 2560, height: 1440, isBuiltIn: fa
     #expect(left.permanent.isEmpty)
     #expect(left.state.profileID == focus.id)
     let again = run(&engine, triggers: [trigger], facts: evening, selected: working.id)
-    #expect(again.permanent.count == 2)
+    #expect(again.permanent.count == 1)
   }
 
   @Test func unknownProfilesInActionsAreIgnored() {

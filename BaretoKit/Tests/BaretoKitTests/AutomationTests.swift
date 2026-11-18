@@ -3,103 +3,80 @@ import Testing
 
 @testable import BaretoKit
 
-private func id(_ key: String) -> MenuItemID { MenuItemID(bundleID: "com.example", key: key) }
-
 @MainActor
 @Suite struct AutomationCoordinatorTests {
-  @MainActor
-  final class Applied {
-    var layouts: [BarLayout] = []
-  }
+  private let focus = Profile(name: "Focus")
 
-  private func make(
-    _ configure: (inout AppConfig) -> Void
-  ) -> (AutomationCoordinator, AppModel, FakeFacts, Applied) {
+  private func make(_ configure: (inout AppConfig) -> Void) -> (AutomationCoordinator, AppModel, FakeFacts) {
     var config = AppConfig()
-    config.activeProfile.layout = BarLayout(shown: [id("clock")], hidden: [id("vpn"), id("battery")])
+    config.profiles.append(focus)
     configure(&config)
     let model = AppModel(
       environment: AppEnvironment(
         configStore: InMemoryConfigStore(config), permissions: FakePermissions(), loginItem: FakeLoginItem())
     )
     let facts = FakeFacts()
-    let applied = Applied()
-    let coordinator = AutomationCoordinator(model: model, facts: facts, debounce: .zero) { applied.layouts.append($0) }
-    return (coordinator, model, facts, applied)
+    return (AutomationCoordinator(model: model, facts: facts, debounce: .zero), model, facts)
   }
 
-  private let battery = Trigger(name: "Battery", conditions: [.battery(.onBattery)], actions: [.show([id("battery")])])
-
-  @Test func theBaseLayoutIsAppliedOnceAndNotAgainWhileUnchanged() async {
-    let (coordinator, _, _, applied) = make { _ in }
-    await coordinator.evaluateNow()
-    await coordinator.evaluateNow()
-    #expect(applied.layouts.count == 1)
-    #expect(applied.layouts.first?.shown == [id("clock")])
+  private var onBattery: Trigger {
+    Trigger(name: "Battery", conditions: [.battery(.onBattery)], actions: [.profile(focus.id)])
   }
 
-  @Test func aTriggerAppliesAndRevertsItsLayout() async {
-    let (coordinator, _, facts, applied) = make { $0.triggers = [battery] }
-    await coordinator.evaluateNow()
-    facts.facts.onBattery = true
-    await coordinator.evaluateNow()
-    #expect(applied.layouts.last?.shown == [id("battery"), id("clock")])
-    #expect(coordinator.activeTriggers == [battery.id])
-    facts.facts.onBattery = false
-    await coordinator.evaluateNow()
-    #expect(applied.layouts.last?.shown == [id("clock")])
+  @Test func withoutTriggersTheSelectedProfileIsInForce() {
+    let (coordinator, model, _) = make { _ in }
+    coordinator.evaluateNow()
+    #expect(coordinator.effectiveProfileID == model.config.activeProfileID)
     #expect(coordinator.activeTriggers.isEmpty)
-    #expect(applied.layouts.count == 3)
+  }
+
+  @Test func aTriggerPutsItsProfileInForceAndRevertsWithoutChangingTheSelection() {
+    let trigger = onBattery
+    let (coordinator, model, facts) = make { $0.triggers = [trigger] }
+    coordinator.evaluateNow()
+    facts.facts.onBattery = true
+    coordinator.evaluateNow()
+    #expect(coordinator.effectiveProfileID == focus.id)
+    #expect(coordinator.activeTriggers == [trigger.id])
+    #expect(model.config.activeProfileID == AppConfig.defaultProfileID)
+    facts.facts.onBattery = false
+    coordinator.evaluateNow()
+    #expect(coordinator.effectiveProfileID == AppConfig.defaultProfileID)
+    #expect(coordinator.activeTriggers.isEmpty)
   }
 
   @Test func onlyTheNeededConditionsAreWatched() {
-    let (coordinator, _, facts, _) = make {
-      $0.triggers = [battery, Trigger(name: "Off", enabled: false, conditions: [.cameraInUse])]
+    let (coordinator, _, facts) = make {
+      $0.triggers = [onBattery, Trigger(name: "Off", enabled: false, conditions: [.cameraInUse])]
     }
     coordinator.start()
     #expect(facts.watched == [.battery(.onBattery)])
   }
 
   @Test func aFactChangeLeadsToAnEvaluation() async throws {
-    let (coordinator, _, facts, applied) = make { $0.triggers = [battery] }
+    let (coordinator, _, facts) = make { $0.triggers = [onBattery] }
     coordinator.start()
     facts.change { $0.onBattery = true }
     // The evaluation is debounced onto a later turn of the main actor; wait for it to land.
-    for _ in 0..<200 where applied.layouts.last?.shown.count != 2 {
+    for _ in 0..<200 where coordinator.effectiveProfileID != focus.id {
       try await Task.sleep(for: .milliseconds(10))
     }
-    #expect(applied.layouts.last?.shown == [id("battery"), id("clock")])
+    #expect(coordinator.effectiveProfileID == focus.id)
   }
 
-  @Test func anUnarrangedProfileAppliesNothing() async {
-    let (coordinator, _, _, applied) = make { $0.activeProfile.layout = BarLayout() }
-    await coordinator.evaluateNow()
-    #expect(applied.layouts.isEmpty)
-  }
-
-  @Test func aOneShotTriggerChangesTheSavedSetup() async {
-    let focus = Profile(name: "Focus", layout: BarLayout(hidden: [id("clock"), id("vpn"), id("battery")]))
-    let (coordinator, model, facts, _) = make {
-      $0.profiles.append(focus)
+  @Test func aOneShotTriggerChangesTheSavedSetup() {
+    let (coordinator, model, facts) = make {
       $0.triggers = [
         Trigger(name: "Go", conditions: [.focus], actions: [.profile(focus.id)], revertOnExit: false)
       ]
     }
     facts.facts.focusOn = true
-    await coordinator.evaluateNow()
+    coordinator.evaluateNow()
     #expect(model.config.activeProfileID == focus.id)
     facts.facts.focusOn = false
-    await coordinator.evaluateNow()
+    coordinator.evaluateNow()
     #expect(model.config.activeProfileID == focus.id)
     #expect(coordinator.effectiveProfileID == focus.id)
-  }
-
-  @Test func invalidateForcesTheNextEvaluationToApply() async {
-    let (coordinator, _, _, applied) = make { _ in }
-    await coordinator.evaluateNow()
-    coordinator.invalidate()
-    await coordinator.evaluateNow()
-    #expect(applied.layouts.count == 2)
   }
 }
 

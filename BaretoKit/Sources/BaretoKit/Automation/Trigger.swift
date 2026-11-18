@@ -124,8 +124,6 @@ public enum TriggerMatch: String, Codable, Sendable {
 }
 
 public enum TriggerAction: Codable, Equatable, Sendable {
-  case show([MenuItemID])
-  case hide([MenuItemID])
   case profile(UUID)
 }
 

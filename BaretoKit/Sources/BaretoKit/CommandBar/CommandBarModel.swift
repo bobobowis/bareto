@@ -35,15 +35,13 @@ public struct CommandBarResult: Identifiable, Equatable, Sendable {
 }
 
 public enum CommandBarAction: String, CaseIterable, Sendable {
-  case toggleHidden
-  case toggleAlwaysHidden
+  case toggleShelf
   case toggleSecondaryBar
   case openSettings
 
   var title: String {
     switch self {
-    case .toggleHidden: "Show or Hide Hidden Items"
-    case .toggleAlwaysHidden: "Show or Hide Always-Hidden Items"
+    case .toggleShelf: "Show or Hide the Shelf"
     case .toggleSecondaryBar: "Show or Hide the Secondary Bar"
     case .openSettings: "Open Bareto Settings"
     }

@@ -14,20 +14,20 @@ import Testing
   }
 
   @Test func itemLinks() {
-    #expect(parse("bareto://item/show?name=Dropbox") == .showItem("Dropbox"))
-    #expect(parse("bareto://item/hide?name=Dropbox") == .hideItem("Dropbox"))
-    #expect(parse("bareto://item/toggle?name=Sync%20Status") == .toggleItem("Sync Status"))
     #expect(parse("bareto://item/open?name=Dropbox") == .openItem("Dropbox"))
+    #expect(parse("bareto://item/open?name=Sync%20Status") == .openItem("Sync Status"))
+    // Bareto no longer moves items in or out of the bar.
+    #expect(parse("bareto://item/show?name=Dropbox") == nil)
+    #expect(parse("bareto://item/hide?name=Dropbox") == nil)
     #expect(parse("bareto://item/activate/Dropbox") == .openItem("Dropbox"))
     #expect(parse("bareto://item/explode?name=Dropbox") == nil)
-    #expect(parse("bareto://item/show") == nil)
+    #expect(parse("bareto://item/open") == nil)
   }
 
-  @Test func revealLinks() {
-    #expect(parse("bareto://reveal") == .revealHidden)
-    #expect(parse("bareto://reveal?all") == .revealAll)
-    #expect(parse("bareto://hide") == .hideHidden)
-    #expect(parse("bareto://toggle") == .toggleHidden)
+  @Test func panelLinks() {
+    #expect(parse("bareto://shelf") == .toggleShelf)
+    #expect(parse("bareto://reveal") == nil)
+    #expect(parse("bareto://hide") == nil)
     #expect(parse("bareto://secondary-bar") == .toggleSecondaryBar)
     #expect(parse("bareto://command-bar") == .showCommandBar)
   }
@@ -38,19 +38,19 @@ import Testing
     #expect(parse("bareto://focus?on=0") == .setFocus(false))
     #expect(parse("bareto://focus") == nil)
     #expect(parse("bareto://settings") == .openSettings(pane: nil))
-    #expect(parse("bareto://settings?pane=layout") == .openSettings(pane: "layout"))
+    #expect(parse("bareto://settings?pane=shelf") == .openSettings(pane: "shelf"))
   }
 
   @Test func otherSchemesAndUnknownHostsAreRejected() {
     #expect(parse("https://profile/Focus") == nil)
     #expect(parse("bareto://nonsense") == nil)
-    #expect(parse("BARETO://Reveal") == .revealHidden)
+    #expect(parse("BARETO://Shelf") == .toggleShelf)
   }
 
   @Test func everyCommandRoundTripsThroughItsLink() throws {
     let commands: [BaretoCommand] = [
-      .showItem("Dropbox"), .hideItem("Sync Status"), .toggleItem("a&b=c"), .openItem("Über"),
-      .switchProfile("On the Go"), .revealHidden, .revealAll, .hideHidden, .toggleHidden, .toggleSecondaryBar,
+      .openItem("Dropbox"), .openItem("a&b=c"), .openItem("Über"),
+      .switchProfile("On the Go"), .toggleShelf, .toggleSecondaryBar,
       .showCommandBar, .setFocus(true), .setFocus(false), .openSettings(pane: nil), .openSettings(pane: "triggers"),
     ]
     for command in commands {

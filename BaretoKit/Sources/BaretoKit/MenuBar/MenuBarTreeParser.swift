@@ -38,8 +38,7 @@ public enum MenuBarTreeParser {
     tree: AXSnapshot,
     agentPID: Int32,
     appInfo: (Int32) -> RunningAppInfo?,
-    extras: (Int32) -> AXSnapshot? = { _ in nil },
-    ownKey: (CGFloat) -> String? = { _ in nil }
+    extras: (Int32) -> AXSnapshot? = { _ in nil }
   ) -> [DisplayBar] {
     let systemExtras = tree.children
       .filter { $0.role == "AXMenuBar" }
@@ -111,12 +110,7 @@ public enum MenuBarTreeParser {
             systemSlots.append((frame, path))
           }
         } else if content.role == nil || content.role == "AXApplication" {
-          // Bareto knows its own boundary items by their width, wherever they are shown.
-          if appInfo(content.pid)?.bundleID == BaretoItems.bundleID, let key = ownKey(frame.width) {
-            append(pid: content.pid, source: AXSnapshot(identifier: key), frame: frame, path: path)
-          } else {
-            unresolved[content.pid, default: []].append((frame, path))
-          }
+          unresolved[content.pid, default: []].append((frame, path))
         } else {
           resolved[content.pid, default: []].append(content)
           append(pid: content.pid, source: content, frame: frame, path: path)
@@ -211,7 +205,7 @@ public enum MenuBarTreeParser {
             label: child.label,
             frame: frame,
             path: [index],
-            // Items pushed off-screen by a wide divider keep a frame with a negative origin.
+            // Items pushed off-screen keep a frame with a negative origin.
             isOnScreen: frame.width > 0 && frame.maxX > 0
           )
         )

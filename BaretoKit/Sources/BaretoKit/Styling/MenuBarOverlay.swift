@@ -126,14 +126,8 @@ final class MenuBarOverlayController {
       let bar = bars.first(where: { abs($0.frame.minX - screen.frame.minX) < 1 && $0.frame.intersects(screen.frame) })
     else { return [] }
     return bar.items
-      .filter { $0.isOnScreen && !isDivider($0) }
+      .filter(\.isOnScreen)
       .map { $0.frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY) }
-  }
-
-  private func isDivider(_ item: RawMenuItem) -> Bool {
-    guard item.bundleID == BaretoItems.bundleID, let identifier = item.identifier else { return false }
-    let kind = BaretoItems.kind(forKey: identifier)
-    return kind == .hiddenDivider || kind == .alwaysHiddenDivider || kind == .filler
   }
 
   private func makeWindow(for screen: BarScreen, model: OverlayModel) -> NSWindow {

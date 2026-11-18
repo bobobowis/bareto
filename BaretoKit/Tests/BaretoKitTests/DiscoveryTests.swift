@@ -52,12 +52,12 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
         CGRect(x: 0, y: 0, width: 1512, height: 33),
         [
           slot(x: 1400, owner: 200, identifier: "right"), slot(x: 1000, owner: 200, identifier: "left"),
-          slot(x: 1200, owner: 300, identifier: BaretoItems.hiddenDivider.key),
+          slot(x: 1200, owner: 300, identifier: "widget.1"),
         ]
       )
     ])
     let bars = MenuBarTreeParser.parseAgent(tree: tree, agentPID: agentPID, appInfo: lookup)
-    #expect(bars[0].items.map(\.identifier) == ["left", BaretoItems.hiddenDivider.key, "right"])
+    #expect(bars[0].items.map(\.identifier) == ["left", "widget.1", "right"])
   }
 
   @Test func oneBarPerDisplayWindow() {
@@ -102,7 +102,7 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
       children: [
         AXSnapshot(identifier: BaretoItems.appIcon.key, frame: CGRect(x: 1800, y: 0, width: 30, height: 24), pid: 300),
         AXSnapshot(
-          identifier: BaretoItems.hiddenDivider.key,
+          identifier: "widget.1",
           frame: CGRect(x: 1007, y: 0, width: 742, height: 24),
           pid: 300
         ),
@@ -111,7 +111,7 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     let bars = MenuBarTreeParser.parseAgent(tree: tree, agentPID: agentPID, appInfo: lookup) { pid in
       pid == 300 ? extras : nil
     }
-    #expect(bars[0].items.map(\.identifier) == [BaretoItems.hiddenDivider.key, BaretoItems.appIcon.key])
+    #expect(bars[0].items.map(\.identifier) == ["widget.1", BaretoItems.appIcon.key])
     #expect(bars[0].items[0].path == [0, 0])
   }
 
@@ -206,8 +206,8 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
       (
         CGRect(x: 0, y: 0, width: 1512, height: 33),
         [
-          slot(x: 1000, owner: 300, identifier: BaretoItems.alwaysHiddenDivider.key),
-          slot(x: 1100, owner: 300, identifier: BaretoItems.hiddenDivider.key),
+          slot(x: 1000, owner: 300, identifier: "widget.2"),
+          slot(x: 1100, owner: 300, identifier: "widget.1"),
           slot(x: 1200, owner: 200, identifier: "sync"),
           slot(x: 1300, owner: 300, identifier: BaretoItems.appIcon.key),
         ]
@@ -223,7 +223,7 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     let bars = MenuBarTreeParser.parseAgent(tree: tree, agentPID: agentPID, appInfo: lookup)
     #expect(
       bars[1].items.map(\.identifier) == [
-        BaretoItems.alwaysHiddenDivider.key, BaretoItems.hiddenDivider.key, "sync", BaretoItems.appIcon.key,
+        "widget.2", "widget.1", "sync", BaretoItems.appIcon.key,
       ]
     )
     #expect(bars[1].items.map(\.frame.minX) == [3000, 3100, 3200, 3300])
@@ -276,7 +276,7 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
 
 @MainActor
 @Suite struct MenuBarItemStoreTests {
-  @Test func overflowStrategyReadsTheAgentAndResolvesSections() {
+  @Test func onMacOS27TheAgentIsRead() {
     let accessibility = FakeAccessibility()
     accessibility.trees[agentPID] = [
       .application: agentTree(windows: [
@@ -284,7 +284,7 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
           CGRect(x: 0, y: 0, width: 1512, height: 33),
           [
             slot(x: 1000, owner: 200, identifier: "tucked"),
-            slot(x: 1100, owner: 300, identifier: BaretoItems.hiddenDivider.key),
+            slot(x: 1100, owner: 300, identifier: "widget.1"),
             slot(x: 1200, owner: 200, identifier: "visible"),
             slot(x: 1300, owner: 300, identifier: BaretoItems.appIcon.key),
           ]
@@ -294,13 +294,13 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     let store = MenuBarItemStore(
       accessibility: accessibility,
       apps: FakeRunningApps(knownApps),
-      strategy: .overflow,
+      source: .agent,
       mainDisplayFrame: { CGRect(x: 0, y: 0, width: 1512, height: 982) }
     )
     store.refresh()
     #expect(store.items.count == 4)
-    #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
-    #expect(store.sections.shown.map(\.id.key) == ["visible", BaretoItems.appIcon.key])
+    #expect(store.items.map(\.id.key) == ["tucked", "widget.1", "visible", BaretoItems.appIcon.key])
+    #expect(store.items.map { $0.baretoKind != nil } == [false, true, false, true])
     #expect(store.lastRefresh != nil)
   }
 
@@ -315,7 +315,7 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     let store = MenuBarItemStore(
       accessibility: accessibility,
       apps: FakeRunningApps(knownApps),
-      strategy: .overflow,
+      source: .agent,
       mainDisplayFrame: { CGRect(x: 0, y: 0, width: 1512, height: 982) }
     )
     store.refresh()
@@ -346,79 +346,14 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     let store = MenuBarItemStore(
       accessibility: accessibility,
       apps: FakeRunningApps(knownApps),
-      strategy: .overflow,
+      source: .agent,
       mainDisplayFrame: { CGRect(x: 0, y: 0, width: 1512, height: 982) }
     )
     store.refresh()
     #expect(store.items.map(\.frame.minX) == [3000, 3100])
   }
 
-  @Test func hiddenItemsThatLeaveTheTreeAreRememberedWhileTheirAppRuns() {
-    let bar = CGRect(x: 0, y: 0, width: 1512, height: 33)
-    let revealed = agentTree(windows: [
-      (
-        bar,
-        [
-          slot(x: 1000, owner: 200, identifier: "tucked"),
-          slot(x: 1100, owner: 300, identifier: BaretoItems.hiddenDivider.key),
-          slot(x: 1300, owner: 300, identifier: BaretoItems.appIcon.key),
-        ]
-      )
-    ])
-    let collapsed = agentTree(windows: [
-      (
-        bar,
-        [
-          slot(x: 500, owner: 300, identifier: BaretoItems.hiddenDivider.key),
-          slot(x: 1300, owner: 300, identifier: BaretoItems.appIcon.key),
-        ]
-      )
-    ])
-    let accessibility = FakeAccessibility()
-    let apps = FakeRunningApps(knownApps)
-    let store = MenuBarItemStore(
-      accessibility: accessibility,
-      apps: apps,
-      strategy: .overflow,
-      mainDisplayFrame: { CGRect(x: 0, y: 0, width: 1512, height: 982) }
-    )
-    accessibility.trees[agentPID] = [.application: revealed]
-    store.refresh()
-    #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
-
-    accessibility.trees[agentPID] = [.application: collapsed]
-    store.revealStateChanged(to: .collapsed)
-    store.refresh()
-    #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
-    #expect(store.sections.hidden.first?.isOnScreen == false)
-    #expect(store.items.first?.id.key == "tucked")
-    #expect(store.hiddenSectionsSignature.map(\.key) == [BaretoItems.alwaysHiddenDivider.key, "tucked"])
-
-    // Just after revealing, the bar may not list the item yet: it must not be forgotten.
-    store.revealStateChanged(to: RevealState(hiddenShown: true))
-    store.refresh()
-    #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
-
-    // A read in which the divider cannot be recognized (it is mid-animation) changes nothing,
-    // even though the item is in the bar and looks shown.
-    accessibility.trees[agentPID] = [
-      .application: agentTree(windows: [
-        (bar, [slot(x: 1000, owner: 200, identifier: "tucked"), slot(x: 1300, owner: 300, identifier: "icon")])
-      ])
-    ]
-    store.revealStateChanged(to: .collapsed)
-    store.refresh()
-    #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
-    #expect(store.sections.shown.map(\.id.key) == ["icon"])
-
-    // Once its app quits there is nothing left to show.
-    store.revealStateChanged(to: .collapsed)
-    apps.running.removeAll { $0.pid == 200 }
-    store.refresh()
-    #expect(store.sections.hidden.isEmpty)
-  }
-
-  @Test func pushOffScreenStrategyReadsEachAppsExtras() {
+  @Test func beforeMacOS27EachAppsExtrasAreRead() {
     let accessibility = FakeAccessibility()
     accessibility.trees[200] = [
       .extrasMenuBar: AXSnapshot(
@@ -429,23 +364,21 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     let store = MenuBarItemStore(
       accessibility: accessibility,
       apps: FakeRunningApps(knownApps),
-      strategy: .pushOffScreen,
+      source: .extras,
       mainDisplayFrame: { CGRect(x: 0, y: 0, width: 1512, height: 982) }
     )
     store.refresh()
     #expect(store.items.map(\.title) == ["Sync"])
-    #expect(store.sections.shown.count == 1)
   }
 
   @Test func withoutPermissionTheStoreIsEmptyNotBroken() {
     let store = MenuBarItemStore(
       accessibility: FakeAccessibility(),
       apps: FakeRunningApps(knownApps),
-      strategy: .overflow,
+      source: .agent,
       mainDisplayFrame: { .zero }
     )
     store.refresh()
     #expect(store.items.isEmpty)
-    #expect(store.sections == SectionResolver.Result())
   }
 }

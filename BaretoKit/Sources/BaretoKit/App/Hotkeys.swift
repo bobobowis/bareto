@@ -2,10 +2,8 @@ import Foundation
 import KeyboardShortcuts
 
 extension KeyboardShortcuts.Name {
-  static let toggleHidden = Self("toggleHidden")
-  static let toggleAlwaysHidden = Self("toggleAlwaysHidden")
+  static let toggleShelf = Self("toggleShelf")
   static let toggleSecondaryBar = Self("toggleSecondaryBar")
-  static let swapSections = Self("swapSections")
   static let toggleCommandBar = Self("toggleCommandBar")
 
   static let profilePrefix = "profile."
@@ -15,7 +13,7 @@ extension KeyboardShortcuts.Name {
 
   static let itemPrefix = "item."
 
-  /// The hotkey that shows and opens one menu bar item.
+  /// The hotkey that opens one menu bar item.
   static func item(_ id: MenuItemID) -> Self { Self("\(itemPrefix)\(id.bundleID)|\(id.key)") }
 
   var itemID: MenuItemID? {

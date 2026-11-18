@@ -45,34 +45,14 @@ final class BaretoActivateProfileCommand: BaretoScriptCommand {
   override func command(text: String?, flag: Bool?) -> BaretoCommand? { text.map(BaretoCommand.switchProfile) }
 }
 
-@objc(BaretoShowItemCommand)
-final class BaretoShowItemCommand: BaretoScriptCommand {
-  override func command(text: String?, flag: Bool?) -> BaretoCommand? { text.map(BaretoCommand.showItem) }
-}
-
-@objc(BaretoHideItemCommand)
-final class BaretoHideItemCommand: BaretoScriptCommand {
-  override func command(text: String?, flag: Bool?) -> BaretoCommand? { text.map(BaretoCommand.hideItem) }
-}
-
-@objc(BaretoToggleItemCommand)
-final class BaretoToggleItemCommand: BaretoScriptCommand {
-  override func command(text: String?, flag: Bool?) -> BaretoCommand? { text.map(BaretoCommand.toggleItem) }
-}
-
 @objc(BaretoOpenItemCommand)
 final class BaretoOpenItemCommand: BaretoScriptCommand {
   override func command(text: String?, flag: Bool?) -> BaretoCommand? { text.map(BaretoCommand.openItem) }
 }
 
-@objc(BaretoRevealCommand)
-final class BaretoRevealCommand: BaretoScriptCommand {
-  override func command(text: String?, flag: Bool?) -> BaretoCommand? { .revealHidden }
-}
-
-@objc(BaretoConcealCommand)
-final class BaretoConcealCommand: BaretoScriptCommand {
-  override func command(text: String?, flag: Bool?) -> BaretoCommand? { .hideHidden }
+@objc(BaretoShelfCommand)
+final class BaretoShelfCommand: BaretoScriptCommand {
+  override func command(text: String?, flag: Bool?) -> BaretoCommand? { .toggleShelf }
 }
 
 @objc(BaretoSetFocusCommand)

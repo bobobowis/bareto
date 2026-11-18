@@ -71,7 +71,7 @@ public final class FakeFacts: FactsProviding {
   }
 }
 
-/// Keeps the menu bar in the state the profiles, pairings and triggers call for.
+/// Works out which profile the pairings and triggers call for.
 @MainActor
 public final class AutomationCoordinator: ObservableObject {
   @Published public private(set) var activeTriggers: [UUID] = []
@@ -79,9 +79,7 @@ public final class AutomationCoordinator: ObservableObject {
 
   private let model: AppModel
   private let facts: any FactsProviding
-  private let applyLayout: (BarLayout) async -> Void
   private var engine = TriggerEngine()
-  private var lastApplied: BarLayout?
   private var pending: Task<Void, Never>?
   private let debounce: Duration
   private var subscription: AnyCancellable?
@@ -89,13 +87,11 @@ public final class AutomationCoordinator: ObservableObject {
   public init(
     model: AppModel,
     facts: any FactsProviding,
-    debounce: Duration = .milliseconds(500),
-    applyLayout: @escaping (BarLayout) async -> Void
+    debounce: Duration = .milliseconds(500)
   ) {
     self.model = model
     self.facts = facts
     self.debounce = debounce
-    self.applyLayout = applyLayout
   }
 
   public func start() {
@@ -125,11 +121,11 @@ public final class AutomationCoordinator: ObservableObject {
     pending = Task { [weak self, debounce] in
       try? await Task.sleep(for: debounce)
       guard !Task.isCancelled else { return }
-      await self?.evaluateNow()
+      self?.evaluateNow()
     }
   }
 
-  public func evaluateNow() async {
+  public func evaluateNow() {
     let config = model.config
     let result = engine.evaluate(
       profiles: config.profiles,
@@ -138,25 +134,13 @@ public final class AutomationCoordinator: ObservableObject {
       triggers: config.triggers,
       facts: facts.current()
     )
-    for change in result.permanent {
-      switch change {
-      case .selectProfile(let id):
-        if model.config.profiles.contains(where: { $0.id == id }) { model.config.activeProfileID = id }
-      case .moveItems(let ids, let section):
-        for id in ids { model.config.activeProfile.layout.place(id, in: section) }
-      }
+    for case .selectProfile(let id) in result.permanent
+    where model.config.profiles.contains(where: { $0.id == id }) {
+      model.config.activeProfileID = id
     }
     if activeTriggers != result.state.activeTriggers { activeTriggers = result.state.activeTriggers }
     if effectiveProfileID != result.state.profileID { effectiveProfileID = result.state.profileID }
-    // A profile that has never been arranged has nothing to apply.
-    guard !result.state.layout.isEmpty, result.state.layout != lastApplied else { return }
-    lastApplied = result.state.layout
-    await applyLayout(result.state.layout)
   }
-
-  /// Forgets what was applied, so the next evaluation applies again. Called after the user
-  /// rearranges the bar by hand.
-  public func invalidate() { lastApplied = nil }
 }
 
 /// The parts of the config that automation depends on.

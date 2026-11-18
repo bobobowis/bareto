@@ -78,8 +78,8 @@ public enum ItemIdentity {
         pid: raw.pid,
         frame: raw.frame,
         // One of Bareto's own items that could not be named (its button is briefly unreadable
-        // while it is being shown or hidden) is never a user's item: it counts as structure.
-        baretoKind: isOwn ? BaretoItems.kind(forKey: base) ?? .filler : nil,
+        // while it is being added) is never a user's item.
+        baretoKind: isOwn ? BaretoItems.kind(forKey: base) ?? .spacer : nil,
         path: raw.path,
         isOnScreen: raw.isOnScreen
       )

@@ -58,52 +58,30 @@ public struct GetProfilesIntent: AppIntent {
   }
 }
 
-public enum ItemOperation: String, AppEnum {
-  case show
-  case hide
-  case toggle
-  case open
+public struct OpenMenuBarItemIntent: AppIntent {
+  public static let title: LocalizedStringResource = "Open Menu Bar Item"
+  public static let description = IntentDescription("Opens a menu bar item, as if you had clicked it.")
 
-  public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Menu Bar Item Action"
-  public static let caseDisplayRepresentations: [ItemOperation: DisplayRepresentation] = [
-    .show: "Show", .hide: "Hide", .toggle: "Toggle", .open: "Open",
-  ]
-}
-
-public struct MenuBarItemIntent: AppIntent {
-  public static let title: LocalizedStringResource = "Change Menu Bar Item"
-  public static let description = IntentDescription("Shows, hides, toggles or opens a menu bar item.")
-
-  @Parameter(title: "Action") public var operation: ItemOperation
   @Parameter(title: "Item name") public var name: String
 
   public init() {}
 
   @MainActor
   public func perform() async throws -> some IntentResult {
-    let command: BaretoCommand =
-      switch operation {
-      case .show: .showItem(name)
-      case .hide: .hideItem(name)
-      case .toggle: .toggleItem(name)
-      case .open: .openItem(name)
-      }
-    try await CommandCenter.perform(command)
+    try await CommandCenter.perform(.openItem(name))
     return .result()
   }
 }
 
-public struct RevealHiddenIntent: AppIntent {
-  public static let title: LocalizedStringResource = "Reveal Hidden Menu Bar Items"
-  public static let description = IntentDescription("Shows or hides the hidden section of the menu bar.")
-
-  @Parameter(title: "Reveal", default: true) public var reveal: Bool
+public struct ShowShelfIntent: AppIntent {
+  public static let title: LocalizedStringResource = "Show Bareto Shelf"
+  public static let description = IntentDescription("Opens or closes the Shelf, the panel with your menu bar items.")
 
   public init() {}
 
   @MainActor
   public func perform() async throws -> some IntentResult {
-    try await CommandCenter.perform(reveal ? .revealHidden : .hideHidden)
+    try await CommandCenter.perform(.toggleShelf)
     return .result()
   }
 }

@@ -111,7 +111,7 @@ struct OnboardingView: View {
       Text("Optional. Pick keys now or later in Settings; everything in Bareto can be done from the keyboard.")
         .foregroundStyle(.secondary)
       Form {
-        KeyboardShortcuts.Recorder("Show or hide hidden items", name: .toggleHidden)
+        KeyboardShortcuts.Recorder("Show or hide the Shelf", name: .toggleShelf)
         KeyboardShortcuts.Recorder("Open the Command Bar", name: .toggleCommandBar)
         KeyboardShortcuts.Recorder("Show or hide the Secondary Bar", name: .toggleSecondaryBar)
       }

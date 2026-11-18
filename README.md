@@ -1,16 +1,18 @@
 # Bareto
 
-A menu bar organizer for macOS. The **Shelf**, a small panel under Bareto's icon, holds all your
-menu bar items in groups you name, and opens each from there. Optionally Bareto also takes items
-out of the bar. It can restyle the bar, switch layouts as your situation changes, and add live
-items of your own.
+A menu bar organizer for macOS. The **Shelf**, a small panel under Bareto's icon, and the
+**Secondary Bar**, a strip under the menu bar, list all your menu bar items in groups you name and
+open each from there. Bareto never moves or hides anything in the menu bar itself. It can also
+restyle the bar, switch looks as your situation changes, and add live items of your own.
 
 The name is slang for a small bar, which is what the icon shows: a counter with a row of stools.
 
-Status: every milestone in `SPEC.md` is built, and the Shelf was added on top. Hiding, moving and
-listing items were checked on a real macOS 27.2 menu bar. Clicking through the Shelf, shortcuts and
-the panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists exactly
-what was verified, what was not, and what is still needed. Read it before relying on a feature.
+Status: Bareto used to take items out of the bar (hidden and always-hidden sections). That was
+removed on 2026-11-18 because it could only be done by dragging items with a synthesized pointer,
+which was unreliable (`DECISIONS.md` D26). Listing items and the Shelf's contents were checked on a
+real macOS 27.2 menu bar. Clicking through the Shelf and the Secondary Bar, shortcuts and the
+panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists what was
+verified and what was not.
 
 ## Requirements
 
@@ -44,8 +46,8 @@ Bareto asks for these in its welcome window and under Settings → General.
 
 | Permission | Why | Without it |
 |---|---|---|
-| **Accessibility** (required) | Finding, moving and clicking other apps' menu bar items | Bareto can reveal and hide its own sections, style the bar and run widgets, but cannot see or act on items |
-| **Screen Recording** (optional) | Live pictures of items in Settings, the Secondary Bar and the Command Bar | Each item is shown with its app's icon |
+| **Accessibility** (required) | Finding and opening other apps' menu bar items | Bareto can style the bar and run widgets, but cannot see or open items |
+| **Screen Recording** (optional) | Live pictures of items in the Secondary Bar and the Command Bar | Each item is shown with its app's icon |
 | Location (asked on first use) | Reading the Wi-Fi network name for Wi-Fi triggers; location triggers | Those conditions never hold |
 | Calendar (asked on first use) | The "next event" widget | The widget shows a dash |
 | Automation (asked by macOS) | Other apps scripting Bareto through AppleScript | AppleScript commands are refused |
@@ -100,32 +102,23 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
   group by group. Click an icon to get that item's own menu, or its window if it has no menu. This
   also reaches items macOS has pushed into its own `«` because the bar is full. Right-click the Bareto
   icon for Bareto's own menu.
-- **Groups:** Settings → Items and Groups. Add and name groups, then pick a group for each item.
-  Nothing in the menu bar changes when you do.
-- **Taking items out of the bar (optional, off by default):** the "Advanced" switch in the same
-  pane. With it on, each item's picker also offers Menu bar and Hidden, and Bareto moves hidden and
-  grouped items out of the bar by dragging them, since macOS offers no other way. It waits until you
-  have let go of the mouse and keyboard, the pointer then moves by itself for a second, and it can
-  fail. The Shelf then lists only what is out of the bar. Reveal, the Secondary Bar, layouts in
-  profiles and show/hide triggers only do something with this on.
-- **Secondary Bar:** a strip under the menu bar holding the hidden items; ←/→ and Return work in it.
+- **Groups:** Settings → Items and Groups. Add and name groups, then pick a group for each item, and
+  a hotkey if you want one. Nothing in the menu bar changes when you do.
+- **Secondary Bar:** Settings → Secondary Bar. The same items in the same groups, as a strip under
+  the menu bar; ←/→ and Return work in it. It can open from a hotkey, when the pointer rests in the
+  menu bar, or from the Bareto icon when the icon is not set to open the Shelf.
 - **Command Bar:** search every item, the entries inside an item's menu (Tab), profiles, actions and
   clipboard history.
-- **Profiles and triggers:** save layouts, pair them with a display setup, and let conditions such
-  as battery, Wi-Fi, microphone or time of day switch things for you.
+- **Profiles and triggers:** a profile is a look (bar style, Secondary Bar style, spacing). Pair one
+  with a display setup, or let conditions such as battery, Wi-Fi, microphone or time of day switch
+  profile for you.
 - **Appearance:** glass, pills, outline, gradient or solid menu bar; spacing; spacers; groups.
 - **Widgets:** CPU, GPU, memory, network, disk, battery, now playing, next event, clock, or a script.
 
-### Known limits on macOS 27
+### Known limits
 
-These apply when "take items out of the bar" is on:
-
-- Bringing hidden items back *into the bar* is not smooth: they slide, and the system's own `«`
-  marker can show. That is why the Shelf is the default. What was tried and why it cannot be
-  better yet is in `DECISIONS.md` (D21–D23).
-- Hidden items are visible for about a second after Bareto launches (D18).
-- Moving an item is done with a synthesized ⌘-drag. It fails if you move the mouse meanwhile, so
-  Bareto waits for a quiet moment and gives up after twelve seconds.
+- Bareto does not hide, show or reorder menu bar items. To reorder, ⌘-drag them yourself; macOS
+  decides what fits beside the notch.
 - Run one copy only. A second copy quits at once.
 
 ## Controlling Bareto from outside
@@ -133,13 +126,10 @@ These apply when "take items out of the bar" is on:
 Links (`open "bareto://…"`):
 
 ```
-bareto://profile/Focus              bareto://item/show?name=Dropbox
-bareto://reveal                     bareto://item/hide?name=Dropbox
-bareto://hide                       bareto://item/toggle?name=Dropbox
-bareto://toggle                     bareto://item/open?name=Dropbox
-bareto://secondary-bar              bareto://focus?on=1
-bareto://command-bar                bareto://settings?pane=shelf
-bareto://shelf
+bareto://profile/Focus              bareto://item/open?name=Dropbox
+bareto://shelf                      bareto://focus?on=1
+bareto://secondary-bar              bareto://settings?pane=shelf
+bareto://command-bar
 ```
 
 AppleScript:
@@ -147,11 +137,12 @@ AppleScript:
 ```applescript
 tell application "Bareto" to activate profile "Focus"
 tell application "Bareto" to open item "Dropbox"
+tell application "Bareto" to toggle shelf
 tell application "Bareto" to list profiles
 ```
 
-Shortcuts (Xcode builds): Switch Menu Bar Profile, Get Menu Bar Profiles, Change Menu Bar Item,
-Reveal Hidden Menu Bar Items, Set Focus State.
+Shortcuts (Xcode builds): Switch Menu Bar Profile, Get Menu Bar Profiles, Open Menu Bar Item,
+Show Bareto Shelf, Set Focus State.
 
 ## Where things are kept
 
@@ -174,8 +165,7 @@ open "bareto://snapshot"        # renders Bareto's own windows to snapshots/*.pn
 ```
 
 Debug builds (`make run`) take a few more, for measuring how the system treats the bar: `capture`,
-`record`, `tune`, `move`, `divider`, `arrange`, `axpress`, `search`. They capture the screen or move items,
-so release builds ignore them.
+`record`, `axpress`, `search`. They capture the screen or press items, so release builds ignore them.
 
 `Bareto.app/Contents/MacOS/Bareto --diagnose` prints the same snapshot for a fresh process.
 
@@ -186,12 +176,12 @@ App/                 the app target's entry point and App Intents registration
 BaretoKit/           Swift package with all code and tests
   Sources/BaretoKit/
     App/             launch, wiring, menu bar icon, diagnostics, updates
-    MenuBar/         discovery, sections, dividers, reveal, moving, notch, activation
+    MenuBar/         discovery, item identity, opening items, notch geometry
     Shelf/           the dropdown with groups, and opening items from it
     SecondaryBar/    the floating strip
     CommandBar/      search, clipboard history
     Automation/      conditions, trigger engine, live system monitors
-    Profiles/        layouts and profiles
+    Profiles/        profiles
     Styling/         styles, overlay windows, spacing
     Widgets/         data sources, templates, status items
     Integrations/    links, AppleScript, App Intents

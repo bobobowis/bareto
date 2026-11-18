@@ -9,7 +9,7 @@ public enum BaretoApp {
       exit(0)
     }
     // Two copies (say one in /Applications and one in a build folder) would each put their own
-    // dividers in the bar and fight over the same items. The copy already running stays.
+    // icon and widgets in the bar. The copy already running stays.
     let current = NSRunningApplication.current
     let others = NSRunningApplication.runningApplications(withBundleIdentifier: BaretoItems.bundleID)
     if others.contains(where: { $0.processIdentifier != current.processIdentifier }) {

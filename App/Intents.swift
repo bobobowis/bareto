@@ -19,10 +19,10 @@ struct BaretoShortcuts: AppShortcutsProvider {
       systemImageName: "square.stack.3d.up"
     )
     AppShortcut(
-      intent: RevealHiddenIntent(),
-      phrases: ["Reveal hidden items in \(.applicationName)"],
-      shortTitle: "Reveal Hidden Items",
-      systemImageName: "eye"
+      intent: ShowShelfIntent(),
+      phrases: ["Show the \(.applicationName) shelf"],
+      shortTitle: "Show Shelf",
+      systemImageName: "square.grid.3x2"
     )
   }
 }

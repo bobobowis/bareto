@@ -32,16 +32,6 @@ public enum NotchGeometry {
     return CGRect(x: screenFrame.minX + leftWidth, y: screenFrame.minY, width: width, height: safeAreaTop)
   }
 
-  /// Items meant to be visible that the user cannot actually see: under the notch, or dropped
-  /// from the bar because the app menus and the notch left no room.
-  public static func blockedItems(_ shown: [MenuBarItem], on screen: BarScreen) -> [MenuBarItem] {
-    shown.filter { item in
-      if !item.isOnScreen { return true }
-      guard let notch = screen.notch else { return false }
-      return item.frame.intersects(notch)
-    }
-  }
-
   public static func screen(containing point: CGPoint, in screens: [BarScreen]) -> BarScreen? {
     screens.first { $0.frame.contains(point) }
   }

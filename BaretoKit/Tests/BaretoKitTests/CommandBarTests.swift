@@ -191,7 +191,7 @@ import Testing
   private func make(
     clipboardEnabled: Bool = true
   ) -> (CommandBarModel, Recorder, SimulatedBar, ClipboardHistory, FakePasteboard, [Profile]) {
-    let bar = SimulatedBar([id("dropbox"), id("tailscale"), BaretoItems.hiddenDivider, id("clock")])
+    let bar = SimulatedBar([id("dropbox"), id("tailscale"), BaretoItems.appIcon, id("clock")])
     let store = bar.makeStore()
     store.refresh()
     let pasteboard = FakePasteboard()

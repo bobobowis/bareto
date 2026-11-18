@@ -8,9 +8,8 @@ public final class SecondaryBarModel: ObservableObject {
   @Published public private(set) var selectedIndex = 0
 
   private let store: MenuBarItemStore
-  private let activator: ItemActivator
-  private let settings: () -> (bar: SecondaryBarSettings, notch: NotchSettings)
-  private let screen: () -> BarScreen?
+  private let groups: () -> [ShelfGroup]
+  private let open: (MenuBarItem) -> Void
   public var onDismiss: (() -> Void)?
   /// When set, the bar lists exactly these items: this is how a group shows its members.
   public var restrictTo: [MenuItemID]?
@@ -18,33 +17,23 @@ public final class SecondaryBarModel: ObservableObject {
 
   public init(
     store: MenuBarItemStore,
-    activator: ItemActivator,
-    settings: @escaping () -> (bar: SecondaryBarSettings, notch: NotchSettings),
-    screen: @escaping () -> BarScreen?
+    groups: @escaping () -> [ShelfGroup],
+    open: @escaping (MenuBarItem) -> Void
   ) {
     self.store = store
-    self.activator = activator
-    self.settings = settings
-    self.screen = screen
+    self.groups = groups
+    self.open = open
   }
 
   public var selectedItem: MenuBarItem? { items.indices.contains(selectedIndex) ? items[selectedIndex] : nil }
 
-  /// Rebuilds the list in bar order: always hidden, hidden, then shown items the notch covers.
+  /// Rebuilds the list: the same items as the Shelf, group after group, then the ungrouped.
   public func reload() {
     if let restrictTo {
       items = restrictTo.compactMap { id in store.items.first { $0.id == id } }
-      selectedIndex = min(selectedIndex, max(items.count - 1, 0))
-      return
+    } else {
+      items = ShelfLayout.sections(items: ShelfModel.items(in: store), groups: groups()).flatMap(\.items)
     }
-    let current = settings()
-    var list: [MenuBarItem] = []
-    if current.bar.includeAlwaysHidden { list += store.sections.alwaysHidden }
-    list += store.sections.hidden
-    if current.notch.showBlockedInSecondaryBar, let screen = screen() {
-      list += NotchGeometry.blockedItems(store.sections.shown, on: screen)
-    }
-    items = list.filter { $0.baretoKind == nil || $0.baretoKind == .widget || $0.baretoKind == .group }
     selectedIndex = min(selectedIndex, max(items.count - 1, 0))
   }
 
@@ -58,16 +47,13 @@ public final class SecondaryBarModel: ObservableObject {
     if let index = items.firstIndex(where: { $0.id == id }) { selectedIndex = index }
   }
 
-  @discardableResult
-  public func activateSelected() async -> ActivationOutcome? {
-    guard let item = selectedItem else { return nil }
-    return await activate(item)
+  public func activateSelected() {
+    if let item = selectedItem { activate(item) }
   }
 
-  @discardableResult
-  public func activate(_ item: MenuBarItem) async -> ActivationOutcome {
+  public func activate(_ item: MenuBarItem) {
     select(item.id)
     onDismiss?()
-    return await activator.activate(item.id)
+    open(item)
   }
 }

@@ -4,20 +4,17 @@ import SwiftUI
 struct IntegrationsPane: View {
   private let links: [(String, BaretoCommand)] = [
     ("Switch to a profile", .switchProfile("Focus")),
-    ("Show an item", .showItem("Dropbox")),
-    ("Hide an item", .hideItem("Dropbox")),
     ("Open an item's menu", .openItem("Dropbox")),
-    ("Reveal hidden items", .revealHidden),
-    ("Hide them again", .hideHidden),
+    ("Open the Shelf", .toggleShelf),
+    ("Open the Secondary Bar", .toggleSecondaryBar),
     ("Open the Command Bar", .showCommandBar),
     ("Report that a Focus turned on", .setFocus(true)),
   ]
 
   private let scripts = [
     #"tell application "Bareto" to activate profile "Focus""#,
-    #"tell application "Bareto" to show item "Dropbox""#,
     #"tell application "Bareto" to open item "Dropbox""#,
-    #"tell application "Bareto" to reveal hidden items"#,
+    #"tell application "Bareto" to toggle shelf"#,
     #"tell application "Bareto" to list profiles"#,
     #"tell application "Bareto" to set focus state true"#,
   ]
@@ -26,10 +23,10 @@ struct IntegrationsPane: View {
     Form {
       Section("Shortcuts and Siri") {
         Text(
-          "Bareto adds these actions to the Shortcuts app: Switch Menu Bar Profile, Get Menu Bar Profiles, Change Menu Bar Item, Reveal Hidden Menu Bar Items and Set Focus State."
+          "Bareto adds these actions to the Shortcuts app: Switch Menu Bar Profile, Get Menu Bar Profiles, Open Menu Bar Item, Show Bareto Shelf and Set Focus State."
         )
         .fixedSize(horizontal: false, vertical: true)
-        Text("Siri understands “Switch Bareto profile” and “Reveal hidden items in Bareto”.")
+        Text("Siri understands “Switch Bareto profile” and “Show the Bareto shelf”.")
           .foregroundStyle(.secondary)
       }
       Section("Focus") {

@@ -8,7 +8,7 @@ struct SecondaryBarPane: View {
     Form {
       Section {
         Toggle("Enable the Secondary Bar", isOn: $model.config.secondaryBar.enabled)
-        Text("A floating strip under the menu bar that holds the items you keep out of it.")
+        Text("A floating strip under the menu bar with all your menu bar items, in the same groups as the Shelf.")
           .font(.callout)
           .foregroundStyle(.secondary)
       }
@@ -16,10 +16,16 @@ struct SecondaryBarPane: View {
         KeyboardShortcuts.Recorder("Show or hide the Secondary Bar", name: .toggleSecondaryBar)
         Toggle("Open when I click the Bareto icon", isOn: $model.config.secondaryBar.showOnIconClick)
         Toggle("Open when the pointer rests in the menu bar", isOn: $model.config.secondaryBar.showOnHover)
+        if model.config.shelf.openOnIconClick, model.config.secondaryBar.showOnIconClick {
+          Text(
+            "The icon opens the Shelf at the moment. Turn that off in Items and Groups for the icon to open this bar."
+          )
+          .font(.callout)
+          .foregroundStyle(.secondary)
+        }
       }
       .disabled(!model.config.secondaryBar.enabled)
-      Section("Contents and position") {
-        Toggle("Include always-hidden items", isOn: $model.config.secondaryBar.includeAlwaysHidden)
+      Section("Position") {
         Picker("Position", selection: $model.config.secondaryBar.placement) {
           Text("Under the Bareto icon").tag(SecondaryBarPlacement.underIcon)
           Text("Left").tag(SecondaryBarPlacement.left)
@@ -35,51 +41,5 @@ struct SecondaryBarPane: View {
       }
     }
     .formStyle(.grouped)
-  }
-}
-
-struct NotchPane: View {
-  @EnvironmentObject private var model: AppModel
-  @EnvironmentObject private var notch: NotchController
-
-  var body: some View {
-    Form {
-      Section {
-        if notch.hasNotch {
-          LabeledContent("Items the notch or a crowded bar is covering", value: "\(notch.blocked.count)")
-          if !notch.blocked.isEmpty {
-            Text(notch.blocked.map(\.title).joined(separator: ", "))
-              .font(.callout)
-              .foregroundStyle(.secondary)
-          }
-        } else {
-          Text(
-            "No display with a notch is connected. These settings also apply when a crowded bar pushes items out of view."
-          )
-          .foregroundStyle(.secondary)
-        }
-      }
-      Section("When items are covered") {
-        Toggle("Offer them in the Secondary Bar", isOn: $model.config.notch.showBlockedInSecondaryBar)
-        Toggle("Move them to the hidden section automatically", isOn: $model.config.notch.hideBlockedAutomatically)
-      }
-      Section("Actions") {
-        HStack {
-          Button("Hide Covered Items Now") { Task { await notch.hideBlockedItems() } }
-            .disabled(notch.blocked.isEmpty || notch.isWorking)
-          Button("Restore Saved Layout") { Task { await notch.restoreSavedLayout() } }
-            .disabled(notch.isWorking)
-          Button("Swap Shown and Hidden") { Task { await notch.swapShownAndHidden() } }
-            .disabled(notch.isWorking)
-          if notch.isWorking { ProgressView().controlSize(.small) }
-        }
-        KeyboardShortcuts.Recorder("Swap shown and hidden items", name: .swapSections)
-        if let message = notch.message {
-          Text(message).font(.callout).foregroundStyle(.secondary)
-        }
-      }
-    }
-    .formStyle(.grouped)
-    .onAppear { notch.refresh() }
   }
 }

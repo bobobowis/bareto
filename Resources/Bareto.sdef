@@ -22,32 +22,13 @@
       </result>
     </command>
 
-    <command name="show item" code="BrtoShIt" description="Move a menu bar item to the shown section.">
-      <cocoa class="BaretoShowItemCommand"/>
-      <direct-parameter type="text" description="The item's name, or the name of its app."/>
-    </command>
-
-    <command name="hide item" code="BrtoHiIt" description="Move a menu bar item to the hidden section.">
-      <cocoa class="BaretoHideItemCommand"/>
-      <direct-parameter type="text" description="The item's name, or the name of its app."/>
-    </command>
-
-    <command name="toggle item" code="BrtoTgIt" description="Move a menu bar item between the shown and hidden sections.">
-      <cocoa class="BaretoToggleItemCommand"/>
-      <direct-parameter type="text" description="The item's name, or the name of its app."/>
-    </command>
-
-    <command name="open item" code="BrtoOpIt" description="Reveal a menu bar item if needed and open its menu.">
+    <command name="open item" code="BrtoOpIt" description="Open a menu bar item, as if it had been clicked.">
       <cocoa class="BaretoOpenItemCommand"/>
       <direct-parameter type="text" description="The item's name, or the name of its app."/>
     </command>
 
-    <command name="reveal hidden items" code="BrtoRevl" description="Show the hidden section.">
-      <cocoa class="BaretoRevealCommand"/>
-    </command>
-
-    <command name="conceal hidden items" code="BrtoConc" description="Hide the hidden section again.">
-      <cocoa class="BaretoConcealCommand"/>
+    <command name="toggle shelf" code="BrtoShlf" description="Open or close the Shelf, the panel with your menu bar items.">
+      <cocoa class="BaretoShelfCommand"/>
     </command>
 
     <command name="set focus state" code="BrtoFocs" description="Tell Bareto whether a Focus is on, for its Focus triggers.">

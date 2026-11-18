@@ -16,38 +16,36 @@ public final class ShelfModel: ObservableObject {
     self.settings = settings
   }
 
-  /// Other apps' items: all of them, or, when Bareto also hides items, the ones out of the bar.
-  /// Apple's own (Wi-Fi, Control Center, the clock) are always in the bar and are left out, as
-  /// are Bareto's own.
+  /// Every other app's item, wherever macOS shows it. Apple's own (Wi-Fi, Control Center, the
+  /// clock) are always in the bar and are left out, as are Bareto's own.
   public func reload() {
-    let current = settings()
-    let pool =
-      current.hidesItems
-      ? store.sections.alwaysHidden + store.sections.hidden
-      : store.sections.alwaysHidden + store.sections.hidden + store.sections.shown
-    let items = pool.filter { $0.baretoKind == nil && $0.id.bundleID != MenuBarTreeParser.agentBundleID }
-    sections = ShelfLayout.sections(hidden: items, groups: current.groups)
+    sections = ShelfLayout.sections(items: Self.items(in: store), groups: settings().groups)
+  }
+
+  /// The items the Shelf and the Secondary Bar list.
+  public static func items(in store: MenuBarItemStore) -> [MenuBarItem] {
+    store.items.filter { $0.baretoKind == nil && $0.id.bundleID != MenuBarTreeParser.agentBundleID }
   }
 }
 
-/// Opens an item from the Shelf without bringing it back into the menu bar.
+/// Opens an item from the Shelf or the Secondary Bar, whether or not macOS has room for it in
+/// the menu bar.
 ///
 /// On macOS 27 an item's menu hangs off the item in its app's own extras bar and can be read
-/// there while the item is out of the menu bar. So the menu is rebuilt as a menu of Bareto's
-/// own, shown under the pointer, and the chosen entry is pressed in the owning app. An item
-/// without a readable menu (one that opens a window or a popover) is opened the old way: its
-/// section is revealed in the bar and the item pressed.
+/// there. So the menu is rebuilt as a menu of Bareto's own, shown under the pointer, and the
+/// chosen entry is pressed in the owning app. An item without a readable menu (one that opens
+/// a window or a popover) is pressed in its app directly.
 @MainActor
 public final class ShelfItemOpener: NSObject {
   private let store: MenuBarItemStore
   private let accessibility: any AccessibilityReading
-  private let fallback: (MenuItemID) async -> Void
+  private let fallback: (MenuItemID) -> Void
   private var pending: (target: (pid: Int32, root: AXRoot, path: [Int]), item: MenuItemID, entries: [MenuEntry])?
 
   public init(
     store: MenuBarItemStore,
     accessibility: any AccessibilityReading,
-    fallback: @escaping (MenuItemID) async -> Void
+    fallback: @escaping (MenuItemID) -> Void
   ) {
     self.store = store
     self.accessibility = accessibility
@@ -74,7 +72,7 @@ public final class ShelfItemOpener: NSObject {
       // its app directly; only if the app refuses is it pressed through the menu bar.
       let pressed = accessibility.perform(
         "AXPress", pid: found.target.pid, root: found.target.root, path: found.target.path)
-      if !pressed { Task { await fallback(item.id) } }
+      if !pressed { fallback(item.id) }
       return
     }
     pending = (found.target, item.id, found.entries)
@@ -104,7 +102,7 @@ public final class ShelfItemOpener: NSObject {
     guard let pending else { return }
     if !press(entry: sender.tag) {
       // The app would not take the press on a closed menu: open the item itself instead.
-      Task { await fallback(pending.item) }
+      fallback(pending.item)
     }
   }
 }

@@ -96,11 +96,15 @@ enum TriggerTemplate: String, CaseIterable, Identifiable {
   func make() -> Trigger {
     switch self {
     case .battery:
-      Trigger(name: "On battery", conditions: [.battery(.onBattery)], actions: [.show([])])
+      Trigger(name: "On battery", conditions: [.battery(.onBattery)], actions: [.profile(AppConfig.defaultProfileID)])
     case .publicWiFi:
-      Trigger(name: "Untrusted Wi-Fi", conditions: [.wifi(.untrusted(trusted: []))], actions: [.show([])])
+      Trigger(
+        name: "Untrusted Wi-Fi", conditions: [.wifi(.untrusted(trusted: []))],
+        actions: [.profile(AppConfig.defaultProfileID)])
     case .meeting:
-      Trigger(name: "In a meeting", match: .any, conditions: [.microphoneInUse, .cameraInUse], actions: [.show([])])
+      Trigger(
+        name: "In a meeting", match: .any, conditions: [.microphoneInUse, .cameraInUse],
+        actions: [.profile(AppConfig.defaultProfileID)])
     case .workHours:
       Trigger(name: "Work hours", conditions: [.schedule(Schedule())], actions: [.profile(AppConfig.defaultProfileID)])
     case .externalDisplay:
@@ -157,12 +161,7 @@ struct TriggerEditor: View {
               .buttonStyle(.borderless)
           }
         }
-        Menu("Add Action") {
-          Button("Show items") { trigger.actions.append(.show([])) }
-          Button("Hide items") { trigger.actions.append(.hide([])) }
-          Button("Switch profile") { trigger.actions.append(.profile(AppConfig.defaultProfileID)) }
-        }
-        .fixedSize()
+        Button("Add Profile Switch") { trigger.actions.append(.profile(AppConfig.defaultProfileID)) }
         Toggle("Undo when the conditions no longer hold", isOn: $trigger.revertOnExit)
       }
     }
@@ -454,43 +453,16 @@ struct ConditionEditor: View {
 
 struct ActionEditor: View {
   @EnvironmentObject private var model: AppModel
-  @EnvironmentObject private var store: MenuBarItemStore
   @Binding var action: TriggerAction
 
   var body: some View {
     switch action {
-    case .show(let ids):
-      itemPicker(title: "Show", ids: ids) { action = .show($0) }
-    case .hide(let ids):
-      itemPicker(title: "Hide", ids: ids) { action = .hide($0) }
     case .profile(let id):
       Picker("Switch to profile", selection: Binding(get: { id }, set: { action = .profile($0) })) {
         ForEach(model.config.profiles) { profile in
           Text(profile.name).tag(profile.id)
         }
       }
-    }
-  }
-
-  private func itemPicker(title: String, ids: [MenuItemID], update: @escaping ([MenuItemID]) -> Void) -> some View {
-    let candidates = store.items.filter { $0.baretoKind == nil }
-    let names = ids.map { id in candidates.first { $0.id == id }?.title ?? id.key }
-    return VStack(alignment: .leading) {
-      Menu("\(title): \(names.isEmpty ? "choose items" : names.joined(separator: ", "))") {
-        if candidates.isEmpty {
-          Text("No menu bar items found")
-        }
-        ForEach(candidates) { item in
-          Toggle(
-            item.title == item.ownerName ? item.title : "\(item.title) — \(item.ownerName)",
-            isOn: Binding(
-              get: { ids.contains(item.id) },
-              set: { isOn in update(isOn ? ids + [item.id] : ids.filter { $0 != item.id }) }
-            )
-          )
-        }
-      }
-      .fixedSize()
     }
   }
 }

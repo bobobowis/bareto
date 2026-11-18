@@ -17,9 +17,6 @@ public struct MenuItemID: Hashable, Codable, Sendable, CustomStringConvertible {
 /// The items Bareto itself puts in the menu bar.
 public enum BaretoItemKind: String, Codable, Sendable {
   case appIcon
-  case hiddenDivider
-  case alwaysHiddenDivider
-  case filler
   case spacer
   case group
   case widget
@@ -59,29 +56,17 @@ public struct MenuBarItem: Equatable, Sendable, Identifiable {
     self.path = path
     self.isOnScreen = isOnScreen
   }
-
-  public var isDivider: Bool { baretoKind == .hiddenDivider || baretoKind == .alwaysHiddenDivider }
 }
 
 public enum BaretoItems {
   public static let bundleID = "dev.bareto.Bareto"
   public static let appIcon = MenuItemID(bundleID: bundleID, key: "icon")
-  public static let hiddenDivider = MenuItemID(bundleID: bundleID, key: "divider.hidden")
-  public static let alwaysHiddenDivider = MenuItemID(bundleID: bundleID, key: "divider.alwaysHidden")
-
-  public static func isFiller(_ id: MenuItemID, group: String) -> Bool {
-    id.bundleID == bundleID && id.key.hasPrefix("filler.\(group).")
-  }
 
   public static func kind(forKey key: String) -> BaretoItemKind? {
     switch key {
     case appIcon.key: .appIcon
-    case hiddenDivider.key: .hiddenDivider
-    case alwaysHiddenDivider.key: .alwaysHiddenDivider
     default:
-      if key.hasPrefix("filler.") {
-        .filler
-      } else if key.hasPrefix("spacer.") {
+      if key.hasPrefix("spacer.") {
         .spacer
       } else if key.hasPrefix("group.") {
         .group

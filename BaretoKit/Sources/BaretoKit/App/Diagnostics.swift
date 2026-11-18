@@ -34,18 +34,11 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
   }
 
   public struct MenuBar: Codable, Equatable, Sendable {
-    public var strategy: String
-    public var reveal: RevealState
-    public var hiddenDividerLength: Double
-    public var alwaysHiddenDividerLength: Double
+    public var source: String
     public var barCount: Int
     /// One line per display: its width, then each item as `owner/key@x+width`, `!` when overflowed.
     public var bars: [String] = []
-    public var order: [String]
-    public var shown: [Item]
-    public var hidden: [Item]
-    public var alwaysHidden: [Item]
-    public var blocked: [String]
+    public var items: [Item]
     public var shelfVisible: Bool
     /// One line per block of the Shelf: its title, then the items in it.
     public var shelfSections: [String]
@@ -69,7 +62,6 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var updatesConfigured: Bool
     public var license: String
     public var crashReports: Int
-    public var lastRevealMilliseconds: Double?
   }
 }
 

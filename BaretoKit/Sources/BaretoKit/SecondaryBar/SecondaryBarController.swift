@@ -25,8 +25,8 @@ enum PanelKey {
   static let space: UInt16 = 49
 }
 
-/// Shows and hides the Secondary Bar: the floating strip under the menu bar that holds the
-/// items kept out of it.
+/// Shows and hides the Secondary Bar: the floating strip under the menu bar that lists the
+/// menu bar items.
 @MainActor
 final class SecondaryBarController {
   private let model: SecondaryBarModel
@@ -151,7 +151,7 @@ struct SecondaryBarView: View {
   var body: some View {
     HStack(spacing: 4) {
       if model.items.isEmpty {
-        Text("No hidden items")
+        Text("No menu bar items found")
           .font(.callout)
           .foregroundStyle(.secondary)
           .padding(.horizontal, 10)
