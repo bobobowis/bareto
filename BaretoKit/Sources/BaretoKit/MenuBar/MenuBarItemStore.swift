@@ -112,6 +112,19 @@ public final class MenuBarItemStore: ObservableObject {
     }
   }
 
+  /// Where an item's menu can be read and its entries pressed. On macOS 27 the agent's slot holds
+  /// only the button; the menu hangs off the item in the owning app's own extras bar, and can be
+  /// read there without opening it.
+  public func menuTarget(for item: MenuBarItem) -> (pid: Int32, root: AXRoot, path: [Int]) {
+    guard strategy == .overflow else { return pressTarget(for: item) }
+    let extras = accessibility.snapshot(pid: item.pid, root: .extrasMenuBar, maxDepth: 1)?.children ?? []
+    let base = item.id.key.split(separator: "#").first.map(String.init)
+    let index =
+      extras.firstIndex { $0.identifier != nil && $0.identifier == base }
+      ?? min(items.filter { $0.pid == item.pid }.firstIndex { $0.id == item.id } ?? 0, max(extras.count - 1, 0))
+    return (item.pid, .extrasMenuBar, [index])
+  }
+
   /// Coalesces bursts of system notifications (an app launching posts several) into one read.
   public func scheduleRefresh(after delay: Duration = .milliseconds(400)) {
     pendingRefresh?.cancel()

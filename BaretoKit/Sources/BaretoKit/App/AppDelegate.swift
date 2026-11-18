@@ -474,7 +474,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "capture", "divider", "move", "arrange", "axpress":
+    case "capture", "divider", "move", "arrange", "axpress", "search":
       #if DEBUG
         handleMeasurementLink(url, query: query)
       #else
@@ -543,6 +543,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
         }) {
           let done = model.environment.accessibility.perform("AXPress", pid: agent.pid, root: .application, path: path)
           Log.app.notice("axpress \(path) -> \(done)")
+        }
+      case "search":
+        // bareto://search?q=<text>&drill=1 writes what the Command Bar would list to search.json.
+        store.refresh()
+        commandBarModel.reset()
+        commandBarModel.query = query.first(where: { $0.name == "q" })?.value ?? ""
+        let drill = query.contains { $0.name == "drill" }
+        Task {
+          if drill { await commandBarModel.drillIntoSelected() }
+          let lines = commandBarModel.results.map { "\($0.section.rawValue): \($0.title)" }
+          let file = Diagnostics.outputURL.deletingLastPathComponent().appendingPathComponent("search.json")
+          try? JSONEncoder().encode(lines).write(to: file, options: .atomic)
         }
       default: break
       }

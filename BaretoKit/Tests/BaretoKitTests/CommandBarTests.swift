@@ -302,27 +302,38 @@ import Testing
 
   @Test func drillingInListsTheItemsMenuAndRunsAnEntry() async {
     let (model, recorder, bar, _, _, _) = make()
-    // Give the first item an open menu in the simulated tree.
-    var tree = bar.accessibility.trees[SimulatedBar.agentPID]![.application]!
-    tree.children[0].children[0].children[0].children = [
+    // The menu hangs off the item in its app's own extras bar and can be read without opening it.
+    func extra(_ identifier: String, entries: [String]) -> AXSnapshot {
       AXSnapshot(
-        role: "AXMenu",
-        children: [
-          AXSnapshot(role: "AXMenuItem", title: "Pause Syncing"), AXSnapshot(role: "AXMenuItem", title: "Quit"),
-        ]
+        role: "AXMenuBarItem",
+        identifier: identifier,
+        children: [AXSnapshot(role: "AXMenu", children: entries.map { AXSnapshot(role: "AXMenuItem", title: $0) })]
       )
-    ]
-    bar.accessibility.trees[SimulatedBar.agentPID] = [.application: tree]
+    }
+    bar.accessibility.trees[SimulatedBar.appPID, default: [:]][.extrasMenuBar] = AXSnapshot(
+      role: "AXMenuBar",
+      children: [extra("tailscale", entries: ["Exit Node"]), extra("dropbox", entries: ["Pause Syncing", "Quit"])]
+    )
 
     await model.drillIntoSelected()
-    #expect(recorder.activated.count == 1)
+    #expect(recorder.activated.isEmpty)
     #expect(model.drilledItem != nil)
     #expect(model.results.map(\.title) == ["Pause Syncing", "Quit"])
     model.query = "qu"
     #expect(model.results.map(\.title) == ["Quit"])
     await model.runSelected()
-    #expect(bar.accessibility.performed.last?.path == [0, 0, 0, 0, 1])
+    let press = bar.accessibility.performed.last
+    #expect(press?.pid == SimulatedBar.appPID)
+    #expect(press?.root == .extrasMenuBar)
+    #expect(press?.path == [1, 0, 1])
     #expect(recorder.dismissals == 1)
+  }
+
+  @Test func anItemWithNoReadableMenuIsOpenedFirst() async {
+    let (model, recorder, _, _, _, _) = make()
+    await model.drillIntoSelected()
+    #expect(recorder.activated.count == 1)
+    #expect(model.drilledItem == nil)
   }
 
   @Test func leavingAMenuReturnsToTheFullList() async {

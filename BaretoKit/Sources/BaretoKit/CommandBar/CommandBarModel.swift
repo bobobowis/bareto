@@ -171,8 +171,7 @@ public final class CommandBarModel: ObservableObject {
       handlers.dismiss()
       await handlers.activateItem(id)
     case .menuEntry(let path):
-      guard let item = drilledItem else { return }
-      let target = store.pressTarget(for: item)
+      guard let target = drilledTarget else { return }
       accessibility.perform("AXPress", pid: target.pid, root: target.root, path: target.path + path)
       handlers.dismiss()
     case .profile(let id):
@@ -189,23 +188,35 @@ public final class CommandBarModel: ObservableObject {
     }
   }
 
-  /// Opens the selected item's menu and lists its entries, so they can be searched and run.
+  /// Lists the entries of the selected item's menu, so they can be searched and run. The menu is
+  /// read as it stands; only an app that builds its menu on demand has it opened first.
   public func drillIntoSelected() async {
     guard case .item(let id) = selected?.kind, let item = store.items.first(where: { $0.id == id }) else { return }
-    await handlers.activateItem(id)
-    try? await Task.sleep(for: menuSettle)
-    store.refresh()
-    guard let current = store.items.first(where: { $0.id == id }) else { return }
-    let target = store.pressTarget(for: current)
-    guard let tree = accessibility.snapshot(pid: target.pid, root: target.root, maxDepth: 12),
-      let element = Self.node(in: tree, at: target.path)
-    else { return }
-    let entries = MenuContentsReader.entries(in: element)
+    var target = store.menuTarget(for: item)
+    var entries = readEntries(at: target)
+    if entries.isEmpty {
+      await handlers.activateItem(id)
+      try? await Task.sleep(for: menuSettle)
+      store.refresh()
+      guard let current = store.items.first(where: { $0.id == id }) else { return }
+      target = store.menuTarget(for: current)
+      entries = readEntries(at: target)
+    }
     guard !entries.isEmpty else { return }
     menuEntries = entries
     drilledItem = item
+    drilledTarget = target
     query = ""
     rebuild()
+  }
+
+  private var drilledTarget: (pid: Int32, root: AXRoot, path: [Int])?
+
+  private func readEntries(at target: (pid: Int32, root: AXRoot, path: [Int])) -> [MenuEntry] {
+    guard let tree = accessibility.snapshot(pid: target.pid, root: target.root, maxDepth: target.path.count + 6),
+      let element = Self.node(in: tree, at: target.path)
+    else { return [] }
+    return MenuContentsReader.entries(in: element)
   }
 
   /// Leaves a drilled-in menu. Returns false when there was nothing to leave.
