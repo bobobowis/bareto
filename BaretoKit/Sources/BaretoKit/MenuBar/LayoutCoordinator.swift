@@ -4,6 +4,9 @@ public struct LayoutApplyResult: Equatable, Sendable {
   public var planned: Int
   public var moved: Int
   public var failed: [MenuItemID]
+  /// The failed items that were out of reach: with every section revealed they still did not fit
+  /// on the display, so the system kept them in its own overflow, where nothing can be dragged.
+  public var outOfReach: [MenuItemID] = []
 
   public var succeeded: Bool { failed.isEmpty }
 }
@@ -43,19 +46,28 @@ public final class LayoutCoordinator {
   }
 
   public func apply(_ layout: BarLayout, newItemPlacement: MenuBarSection = .shown) async -> LayoutApplyResult {
-    guard !isApplying else { return LayoutApplyResult(planned: 0, moved: 0, failed: []) }
+    guard !isApplying else {
+      Log.menuBar.error("Move: dropped, another arrangement is still running")
+      return LayoutApplyResult(planned: 0, moved: 0, failed: [])
+    }
     isApplying = true
     defer { isApplying = false }
     return await withEverythingRevealed {
       let current = self.store.items.map(\.id)
       let target = LayoutPlanner.targetOrder(current: current, layout: layout, newItemPlacement: newItemPlacement)
       let moves = LayoutPlanner.moves(from: current, to: target)
+      let onScreen = self.store.items.filter(\.isOnScreen).count
+      Log.menuBar.notice(
+        "Move: \(moves.count) planned, \(onScreen) of \(self.store.items.count) items on screen")
       var result = LayoutApplyResult(planned: moves.count, moved: 0, failed: [])
       for move in moves {
         if await self.performVerified(move) {
           result.moved += 1
         } else {
           result.failed.append(move.item)
+          if self.store.items.first(where: { $0.id == move.item })?.isOnScreen == false {
+            result.outOfReach.append(move.item)
+          }
         }
       }
       return result
@@ -123,6 +135,9 @@ public final class LayoutCoordinator {
       // Back off a little more on each retry; the bar animates items into place.
       try? await Task.sleep(for: settle * (attempt + 1))
       store.refresh()
+      if !isSatisfied(move) {
+        Log.menuBar.error("Move: \(move.item.key, privacy: .public) did not land, attempt \(attempt + 1)")
+      }
     }
     return isSatisfied(move)
   }

@@ -151,11 +151,26 @@ public final class DragItemMover: ItemMoving {
   }
 
   public func perform(_ move: ItemMove, items: [MenuBarItem]) async -> Bool {
-    guard let item = items.first(where: { $0.id == move.item }), item.isOnScreen,
-      let end = DragGesture.dropPoint(for: move.destination, in: items)
-    else { return false }
-    guard await waitForQuiet() else { return false }
+    guard let item = items.first(where: { $0.id == move.item }) else {
+      Log.menuBar.error("Move: \(move.item.key, privacy: .public) is not in the bar")
+      return false
+    }
+    guard item.isOnScreen else {
+      Log.menuBar.error(
+        "Move: \(item.title, privacy: .public) is off screen at x=\(Int(item.frame.minX)), cannot be dragged")
+      return false
+    }
+    guard let end = DragGesture.dropPoint(for: move.destination, in: items) else {
+      Log.menuBar.error("Move: no place to drop \(item.title, privacy: .public)")
+      return false
+    }
+    guard await waitForQuiet() else {
+      Log.menuBar.error("Move: gave up on \(item.title, privacy: .public), pointer or keyboard in use")
+      return false
+    }
     let start = CGPoint(x: item.frame.midX, y: item.frame.midY)
+    Log.menuBar.notice(
+      "Move: dragging \(item.title, privacy: .public) from x=\(Int(start.x)) to x=\(Int(end.x))")
     let restore = pointer.pointerLocation
     for event in DragGesture.events(from: start, to: end) {
       pointer.post(event)

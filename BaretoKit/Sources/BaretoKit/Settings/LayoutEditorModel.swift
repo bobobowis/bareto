@@ -57,9 +57,17 @@ public final class LayoutEditorModel: ObservableObject {
     if result.failed.isEmpty {
       message = nil
     } else {
-      let names = result.failed.map { id in store.items.first { $0.id == id }?.title ?? id.key }
-      message =
-        "Could not move \(names.joined(separator: ", ")). Hold ⌘ and drag it in the menu bar instead, then press Refresh."
+      func names(_ ids: [MenuItemID]) -> String {
+        ids.map { id in store.items.first { $0.id == id }?.title ?? id.key }.joined(separator: ", ")
+      }
+      if result.outOfReach.isEmpty {
+        message =
+          "Could not move \(names(result.failed)). Bareto moves an item by dragging it, which needs the mouse and keyboard left alone for a moment. Try again and let go."
+      } else {
+        // Seen on a notched 1512 point display: 12 of 19 items fit, the rest could not be moved.
+        message =
+          "Could not move \(names(result.outOfReach)). This screen's menu bar has no room for all your items at once, so macOS keeps these out of it, where nothing can move them. It works on a wider display. Here, turn off taking items out of the menu bar under Items and Groups and use the Shelf."
+      }
     }
     await images.refresh(store.items)
   }
