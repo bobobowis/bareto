@@ -93,6 +93,8 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
   the second, fainter marker are always hidden. Or use Settings → Menu Bar Layout.
 - **Reveal:** click the Bareto icon, press your shortcut, or (if switched on) rest or scroll the
   pointer in the menu bar. Right-click the icon for its menu.
+- **Shelf:** click the Bareto icon for a panel with everything you keep out of the menu bar, in your own
+  groups. Click an icon there to open that item. Choose what goes where in Settings → Items and Groups.
 - **Secondary Bar:** a strip under the menu bar holding the hidden items; ←/→ and Return work in it.
 - **Command Bar:** search every item, the entries inside an item's menu (Tab), profiles, actions and
   clipboard history.

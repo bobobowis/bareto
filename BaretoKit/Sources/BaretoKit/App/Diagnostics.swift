@@ -46,6 +46,9 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var hidden: [Item]
     public var alwaysHidden: [Item]
     public var blocked: [String]
+    public var shelfVisible: Bool
+    /// One line per block of the Shelf: its title, then the items in it.
+    public var shelfSections: [String]
     public var secondaryBarVisible: Bool
     public var secondaryBarFrame: [Double]?
     public var secondaryBarItems: [String]

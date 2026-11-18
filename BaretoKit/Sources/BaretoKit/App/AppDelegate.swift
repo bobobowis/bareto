@@ -7,6 +7,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   private var model: AppModel!
   private var store: MenuBarItemStore!
   private var dividers: StatusItemDividers!
+  private var shelfModel: ShelfModel!
+  private var shelfOpener: ShelfItemOpener!
+  private var shelf: ShelfController!
   private var reveal: RevealController!
   private var coordinator: LayoutCoordinator!
   private var activator: ItemActivator!
@@ -107,6 +110,27 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     )
     secondaryBarModel.style = { [model] in model!.config.activeProfile.secondaryBarStyle }
+    shelfModel = ShelfModel(store: store, groups: { [model] in model!.config.shelf.groups })
+    shelfOpener = ShelfItemOpener(store: store, accessibility: environment.accessibility) { [activator] id in
+      _ = await activator!.activate(id)
+    }
+    shelf = ShelfController(
+      model: shelfModel,
+      images: images,
+      iconAnchorX: { [store] in store!.items.first { $0.baretoKind == .appIcon }?.frame.maxX },
+      refreshItems: { [store, images] in
+        store!.refresh()
+        await images!.refresh(store!.items)
+      }
+    )
+    shelfModel.onOpen = { [weak self] item in
+      self?.shelf.hide()
+      self?.shelfOpener.open(item)
+    }
+    shelfModel.onEdit = { [weak self] in
+      self?.shelf.hide()
+      self?.settingsWindow.show(pane: .shelf)
+    }
     groupStripModel = SecondaryBarModel(
       store: store,
       activator: activator,
@@ -308,7 +332,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
 
   private func iconClicked() {
     let settings = model.config.secondaryBar
-    if settings.enabled, settings.showOnIconClick {
+    if model.config.shelf.openOnIconClick {
+      shelf.toggle()
+    } else if settings.enabled, settings.showOnIconClick {
       secondaryBar.toggle()
     } else {
       reveal.send(.toggleHidden)
@@ -486,6 +512,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       if query.contains(where: { $0.name == "ax" }) {
         Diagnostics.writeAccessibilityDump(environment: model.environment)
       }
+    case "shelf":
+      shelf.toggle()
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
     case "capture", "divider", "move", "arrange", "axpress", "search", "tune", "record":
@@ -680,6 +708,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       hidden: describe(store.sections.hidden),
       alwaysHidden: describe(store.sections.alwaysHidden),
       blocked: notch.blocked.map(\.id.description),
+      shelfVisible: shelf.isVisible,
+      shelfSections: shelfModel.sections.map { "\($0.title): " + $0.items.map(\.title).joined(separator: ", ") },
       secondaryBarVisible: secondaryBar.isVisible,
       secondaryBarFrame: secondaryBar.frame.map { [$0.minX, $0.minY, $0.width, $0.height] },
       secondaryBarItems: secondaryBarModel.items.map(\.id.description),

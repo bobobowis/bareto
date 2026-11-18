@@ -51,7 +51,12 @@ public struct ConfigMigrator: Sendable {
 }
 
 public enum ConfigMigrations {
-  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6]
+  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7]
+
+  /// Version 7 adds the Shelf and its groups.
+  static let v6ToV7 = ConfigMigration(fromVersion: 6) { json in
+    json["shelf"] = json["shelf"] ?? defaults(ShelfSettings())
+  }
 
   /// Version 6 adds widgets.
   static let v5ToV6 = ConfigMigration(fromVersion: 5) { json in
