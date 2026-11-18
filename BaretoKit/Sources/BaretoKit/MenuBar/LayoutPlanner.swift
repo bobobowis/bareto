@@ -35,9 +35,12 @@ public enum LayoutPlanner {
       var seen = Set<MenuItemID>()
       return ids.filter { present.contains($0) && !dividers.contains($0) && seen.insert($0).inserted }
     }
-    var alwaysHidden = wanted(layout.alwaysHidden)
-    var hidden = wanted(layout.hidden).filter { !alwaysHidden.contains($0) }
+    // Bareto's own icon is the way back to everything else, so no layout may hide it.
+    let icon = BaretoItems.appIcon
+    var alwaysHidden = wanted(layout.alwaysHidden).filter { $0 != icon }
+    var hidden = wanted(layout.hidden).filter { !alwaysHidden.contains($0) && $0 != icon }
     var shown = wanted(layout.shown).filter { !alwaysHidden.contains($0) && !hidden.contains($0) }
+    if present.contains(icon), !shown.contains(icon) { shown.insert(icon, at: 0) }
 
     let mentioned = Set(alwaysHidden + hidden + shown)
     let currentSections = sections(of: current)

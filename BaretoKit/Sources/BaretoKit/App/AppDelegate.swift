@@ -83,6 +83,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     )
     images = ItemImageProvider(capture: SystemScreenRegionCapture())
     reveal.prepareToHide = { [weak self] in self?.normalizationBeforeHiding() }
+    store.ownKey = { [weak self] width in self?.dividers.key(forSlotWidth: width) }
     dividers.sectionsInUse = { [weak self] in
       guard let self, self.model.environment.permissions.isGranted(.accessibility) else { return (true, true) }
       return (!self.store.sections.hidden.isEmpty, !self.store.sections.alwaysHidden.isEmpty)
@@ -164,6 +165,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     store.startObserving()
     hideAfterLaunch()
     store.scheduleRefresh(after: .seconds(1))
+    isReady = true
+    let waiting = pendingURLs
+    pendingURLs = []
+    for url in waiting { handle(url) }
 
     if !model.config.hasCompletedOnboarding || !model.hasRequiredPermissions {
       onboardingWindow.show()
@@ -441,7 +446,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     return false
   }
 
+  /// A link can launch Bareto, and then arrives before launch has finished setting things up.
+  private var isReady = false
+  private var pendingURLs: [URL] = []
+
   public func application(_ application: NSApplication, open urls: [URL]) {
+    guard isReady else {
+      pendingURLs.append(contentsOf: urls)
+      return
+    }
     for url in urls { handle(url) }
   }
 
@@ -475,7 +488,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "capture", "divider", "move", "arrange", "axpress", "search":
+    case "capture", "divider", "move", "arrange", "axpress", "search", "tune", "record":
       #if DEBUG
         handleMeasurementLink(url, query: query)
       #else
@@ -545,6 +558,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
           let done = model.environment.accessibility.perform("AXPress", pid: agent.pid, root: .application, path: path)
           Log.app.notice("axpress \(path) -> \(done)")
         }
+      case "tune":
+        // bareto://tune?step=<points>&ms=<pause>: how fast the divider groups widen.
+        if let step = query.first(where: { $0.name == "step" })?.value.flatMap(Double.init) {
+          dividers.growthStep = CGFloat(step)
+        }
+        if let pause = query.first(where: { $0.name == "ms" })?.value.flatMap(Int.init) {
+          dividers.stepMilliseconds = pause
+        }
+      case "record":
+        // bareto://record?n=<frames>: captures the top strip of every display n times in a row.
+        let count = query.first(where: { $0.name == "n" })?.value.flatMap(Int.init) ?? 20
+        Task { await Diagnostics.writeBarSequence(frames: count) }
       case "search":
         // bareto://search?q=<text>&drill=1 writes what the Command Bar would list to search.json.
         store.refresh()

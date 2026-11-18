@@ -115,17 +115,104 @@ public final class StatusItemDividers: SectionDividing {
     )
   }
 
+  /// Position of an item in the fixed list of boundary items; it decides the item's own lengths.
+  private func ordinal(of item: NSStatusItem) -> Int {
+    if item === hidden { return 0 }
+    if item === alwaysHidden { return 1 }
+    if let index = hiddenFillers.firstIndex(where: { $0 === item }) { return 2 + index * 2 }
+    if let index = alwaysHiddenFillers.firstIndex(where: { $0 === item }) { return 3 + index * 2 }
+    return 0
+  }
+
+  private func restLength(of item: NSStatusItem) -> CGFloat {
+    guard strategy == .overflow else { return DividerLengthPlanner.revealedLength }
+    let isFiller = item !== hidden && item !== alwaysHidden
+    return DividerLengthPlanner.restLength(
+      ordinal: isFiller ? ordinal(of: item) - 2 : ordinal(of: item) * 2, isFiller: isFiller)
+  }
+
+  private func wideLength(of item: NSStatusItem) -> CGFloat {
+    let cap = DividerLengthPlanner.collapsedLength(strategy: strategy, displayWidths: displayWidths())
+    return strategy == .overflow ? DividerLengthPlanner.wideLength(ordinal: ordinal(of: item), cap: cap) : cap
+  }
+
+  /// The key of the boundary item whose slot is `width` points wide right now, if any.
+  public func key(forSlotWidth width: CGFloat) -> String? {
+    let all = [hidden, alwaysHidden] + hiddenFillers + alwaysHiddenFillers
+    let match = all.first { $0.isVisible && abs($0.length + DividerLengthPlanner.overflowChrome - width) < 0.5 }
+    return match?.button?.accessibilityIdentifier()
+  }
+
   private func setGroup(_ divider: NSStatusItem, _ fillers: [NSStatusItem], collapsed: Bool) {
-    let wide = DividerLengthPlanner.collapsedLength(strategy: strategy, displayWidths: displayWidths())
-    setLength(collapsed ? wide : DividerLengthPlanner.revealedLength, of: divider)
-    for filler in fillers {
+    let key = ObjectIdentifier(divider)
+    ramps[key]?.cancel()
+    ramps[key] = nil
+    let members = [divider] + fillers
+    members.forEach { ramps[ObjectIdentifier($0)]?.cancel() }
+    let restingAlpha: CGFloat = divider === alwaysHidden ? Self.alwaysHiddenAlpha : 1
+
+    guard collapsed else {
+      let wasWide = divider.length > restLength(of: divider) + 8
+      for member in members { member.length = restLength(of: member) }
       // A resting filler is taken out of the bar altogether, so it leaves no gap. The system
       // keeps its place for when it comes back.
-      if collapsed { filler.isVisible = true }
-      setLength(collapsed ? wide : DividerLengthPlanner.fillerRestLength, of: filler)
-      if !collapsed { filler.isVisible = isArranging }
+      for filler in fillers { filler.isVisible = isArranging }
+      guard wasWide else {
+        divider.button?.alphaValue = restingAlpha
+        return
+      }
+      // The system slides the narrowed marker across the bar to its place; the glyph stays out
+      // of sight until it has arrived.
+      ramps[key] = Task { [weak divider] in
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled, let button = divider?.button else { return }
+        button.alphaValue = restingAlpha
+        // The bar only redraws an item when its content changes; alpha alone does not count.
+        let image = button.image
+        button.image = nil
+        button.image = image
+        button.needsDisplay = true
+      }
+      return
+    }
+
+    // The glyph is faded out rather than hidden: a hidden button drops out of the accessibility
+    // tree on the display that owns the menu bar.
+    divider.button?.alphaValue = 0
+    for filler in fillers { filler.isVisible = true }
+    let plan = members.map { member in
+      (
+        member,
+        DividerLengthPlanner.steps(
+          from: member.length,
+          to: wideLength(of: member),
+          strategy: strategy,
+          step: growthStep
+        )
+      )
+    }
+    guard strategy == .overflow else {
+      for (member, steps) in plan { member.length = steps.last ?? member.length }
+      return
+    }
+    let pause = stepMilliseconds
+    // One member after another, one step per frame: macOS 27 drops an item outright when the
+    // bar grows faster than about 40 pt per frame (measured: 40 pt every 4 ms and single jumps
+    // both make it discard Bareto's items instead of overflowing their neighbours).
+    ramps[key] = Task {
+      for (member, steps) in plan {
+        for step in steps {
+          guard !Task.isCancelled else { return }
+          member.length = step
+          try? await Task.sleep(for: .milliseconds(pause))
+        }
+      }
     }
   }
+
+  /// How a group widens: points per step and the pause between steps.
+  public var growthStep = DividerLengthPlanner.overflowGrowthStep
+  public var stepMilliseconds = 16
 
   public private(set) var isArranging = false
 
@@ -168,18 +255,19 @@ public final class StatusItemDividers: SectionDividing {
     // tree, and the item could then no longer be told apart from Bareto's other items.
     let isMarker = item === hidden || item === alwaysHidden
     let restingAlpha: CGFloat = item === alwaysHidden ? Self.alwaysHiddenAlpha : 1
-    if isMarker { item.button?.alphaValue = target > DividerLengthPlanner.revealedLength ? 0 : restingAlpha }
-    let steps = DividerLengthPlanner.steps(from: item.length, to: target, strategy: strategy)
+    if isMarker { item.button?.alphaValue = target > DividerLengthPlanner.revealedLength + 8 ? 0 : restingAlpha }
+    let steps = DividerLengthPlanner.steps(from: item.length, to: target, strategy: strategy, step: growthStep)
     guard steps.count > 1 else {
       item.length = target
       return
     }
+    let stepMilliseconds = stepMilliseconds
     ramps[key] = Task { [weak item] in
       for step in steps {
         guard !Task.isCancelled, let item else { return }
         item.length = step
         // One step per frame: macOS 27 only displaces neighbours when the growth is gradual.
-        try? await Task.sleep(for: .milliseconds(16))
+        try? await Task.sleep(for: .milliseconds(stepMilliseconds))
       }
     }
   }

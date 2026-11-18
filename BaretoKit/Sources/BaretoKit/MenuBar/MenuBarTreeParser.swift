@@ -21,6 +21,7 @@ public enum MenuBarTreeParser {
   static let systemExtraPrefix = "com.apple.menuextra"
 
   static let overflowIndicatorID = "menu-bar-overflow-indicator"
+  static let minimumBarWidth: CGFloat = 400
 
   /// macOS 27+: `MenuBarAgent` exposes one window per display with one slot per status item.
   /// What sits inside a slot varies (measured on 27.2):
@@ -37,7 +38,8 @@ public enum MenuBarTreeParser {
     tree: AXSnapshot,
     agentPID: Int32,
     appInfo: (Int32) -> RunningAppInfo?,
-    extras: (Int32) -> AXSnapshot? = { _ in nil }
+    extras: (Int32) -> AXSnapshot? = { _ in nil },
+    ownKey: (CGFloat) -> String? = { _ in nil }
   ) -> [DisplayBar] {
     let systemExtras = tree.children
       .filter { $0.role == "AXMenuBar" }
@@ -53,8 +55,12 @@ public enum MenuBarTreeParser {
     }
 
     var bars: [DisplayBar] = []
+    /// Per bar: the slots whose content said whose item it is but not which one.
+    var guessed: [Set<[Int]>] = []
     for (windowIndex, window) in tree.children.enumerated() {
-      guard window.role != "AXMenuBar", let barFrame = window.frame, barFrame.width > 0 else { continue }
+      // A narrow window is not a display's bar: the agent makes one for an item being dragged.
+      guard window.role != "AXMenuBar", let barFrame = window.frame, barFrame.width >= minimumBarWidth
+      else { continue }
       let indicator = window.children.first { $0.identifier == overflowIndicatorID }?.frame
       var items: [RawMenuItem] = []
       var systemSlots: [(frame: CGRect, path: [Int])] = []
@@ -105,7 +111,12 @@ public enum MenuBarTreeParser {
             systemSlots.append((frame, path))
           }
         } else if content.role == nil || content.role == "AXApplication" {
-          unresolved[content.pid, default: []].append((frame, path))
+          // Bareto knows its own boundary items by their width, wherever they are shown.
+          if appInfo(content.pid)?.bundleID == BaretoItems.bundleID, let key = ownKey(frame.width) {
+            append(pid: content.pid, source: AXSnapshot(identifier: key), frame: frame, path: path)
+          } else {
+            unresolved[content.pid, default: []].append((frame, path))
+          }
         } else {
           resolved[content.pid, default: []].append(content)
           append(pid: content.pid, source: content, frame: frame, path: path)
@@ -144,8 +155,34 @@ public enum MenuBarTreeParser {
       // Overflowed items sit left of everything still in the bar.
       items.sort { ($0.isOnScreen ? 1 : 0, $0.frame.minX) < ($1.isOnScreen ? 1 : 0, $1.frame.minX) }
       bars.append(DisplayBar(frame: barFrame, items: items, overflowIndicator: indicator))
+      guessed.append(Set(unresolved.values.flatMap { $0.map(\.path) }))
     }
+    borrowNames(into: &bars, guessed: guessed)
     return bars
+  }
+
+  /// Only the display that currently owns the menu bar exposes the items' own buttons; on the
+  /// others every slot holds just its app. All displays hold the same items in the same order,
+  /// so a bar with unnamed slots takes the names from the bar that has the fewest of them,
+  /// app by app, counting from the right (overflow removes items from the left).
+  private static func borrowNames(into bars: inout [DisplayBar], guessed: [Set<[Int]>]) {
+    guard bars.count > 1, let donorIndex = bars.indices.min(by: { guessed[$0].count < guessed[$1].count }) else {
+      return
+    }
+    let donor = Dictionary(grouping: bars[donorIndex].items, by: \.pid)
+    for index in bars.indices where index != donorIndex && !guessed[index].isEmpty {
+      var fromRight: [Int32: Int] = [:]
+      for position in bars[index].items.indices.reversed() {
+        let item = bars[index].items[position]
+        let offset = fromRight[item.pid, default: 0]
+        fromRight[item.pid] = offset + 1
+        guard guessed[index].contains(item.path), let names = donor[item.pid], offset < names.count else { continue }
+        let source = names[names.count - 1 - offset]
+        bars[index].items[position].identifier = source.identifier
+        bars[index].items[position].title = source.title
+        bars[index].items[position].label = source.label
+      }
+    }
   }
 
   private static func descendants(of node: AXSnapshot) -> [AXSnapshot] {

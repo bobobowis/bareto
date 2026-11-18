@@ -173,6 +173,26 @@ public enum Diagnostics {
     }
   }
 
+  /// Captures the top strip of every display several times in a row, to see an animation.
+  public static func writeBarSequence(frames: Int) async {
+    let directory = outputURL.deletingLastPathComponent().appendingPathComponent("sequence", isDirectory: true)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let capture = SystemScreenRegionCapture()
+    let displays = NSScreen.screens.map { BarScreens.flip($0.frame) }
+    let started = Date()
+    for frame in 0..<frames {
+      for (index, display) in displays.enumerated() {
+        let strip = CGRect(x: display.minX, y: display.minY, width: display.width, height: 30)
+        guard let image = await capture.capture(strip),
+          let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        else { continue }
+        let stamp = Int(Date().timeIntervalSince(started) * 1000)
+        let name = String(format: "d%d-%03d-%05dms.png", index, frame, stamp)
+        try? png.write(to: directory.appendingPathComponent(name), options: .atomic)
+      }
+    }
+  }
+
   public static func writeWindowSnapshots() {
     let directory = outputURL.deletingLastPathComponent().appendingPathComponent("snapshots", isDirectory: true)
     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

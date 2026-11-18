@@ -51,6 +51,9 @@ public final class MenuBarItemStore: ObservableObject {
     lastRefresh = Date()
   }
 
+  /// Names Bareto's own boundary item from the width of its slot (see `StatusItemDividers`).
+  public var ownKey: ((CGFloat) -> String?)?
+
   /// What the hidden sections held the last time they were on view.
   private var remembered = SectionResolver.Result()
 
@@ -58,31 +61,46 @@ public final class MenuBarItemStore: ObservableObject {
   /// it leaves the system's tree altogether. The sections are therefore filled in from what was
   /// there when they were last revealed, for as long as the owning app keeps running.
   private func recallOverflowed(_ identified: inout [MenuBarItem], _ resolved: inout SectionResolver.Result) {
-    let live = Set(identified.map(\.id))
-    /// Remembered items that are out of the bar right now and whose app still runs.
-    func missing(_ items: [MenuBarItem]) -> [MenuBarItem] {
-      items.filter { !live.contains($0.id) && apps.info(pid: $0.pid) != nil }.map {
-        var copy = $0
+    let live = Dictionary(identified.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    /// What a section is known to hold, as it stands now: the live item when it is in the bar,
+    /// otherwise a copy marked off-screen for as long as its app runs. Anything else the bar
+    /// currently places in the section follows.
+    func known(_ remembered: [MenuBarItem], plus placed: [MenuBarItem]) -> [MenuBarItem] {
+      var result = remembered.compactMap { item -> MenuBarItem? in
+        if let current = live[item.id] { return current }
+        guard apps.info(pid: item.pid) != nil else { return nil }
+        var copy = item
         copy.isOnScreen = false
         return copy
       }
+      let ids = Set(result.map(\.id))
+      result += placed.filter { !ids.contains($0.id) }
+      return result
     }
-    // Right after a change the bar is still animating and may list a section half empty, so a
-    // section is only taken at face value once it has been on view for a moment.
+    // A section is only taken at face value once it has been on view for a moment, with its
+    // divider recognizable. While hidden, while the bar is still animating, or while a divider
+    // is changing width (and so cannot be told apart), what was known before stands: an item
+    // never leaves a hidden section on the strength of such a read.
+    let dividerKnown = identified.contains { $0.baretoKind == .hiddenDivider }
     let settled = Date().timeIntervalSince(revealStateChangedAt) > Self.settleTime
-    let hiddenOnView = revealState.hiddenShown && settled
+    let hiddenOnView = revealState.hiddenShown && settled && dividerKnown
     let alwaysHiddenOnView = hiddenOnView && revealState.alwaysHiddenShown
-    if hiddenOnView {
-      remembered.hidden = resolved.hidden
-    } else {
-      resolved.hidden = missing(remembered.hidden) + resolved.hidden
-    }
     if alwaysHiddenOnView {
       remembered.alwaysHidden = resolved.alwaysHidden
     } else {
-      resolved.alwaysHidden = missing(remembered.alwaysHidden) + resolved.alwaysHidden
+      resolved.alwaysHidden = known(remembered.alwaysHidden, plus: dividerKnown ? resolved.alwaysHidden : [])
     }
-    identified.insert(contentsOf: (resolved.alwaysHidden + resolved.hidden).filter { !live.contains($0.id) }, at: 0)
+    let alwaysHiddenIDs = Set(resolved.alwaysHidden.map(\.id))
+    if hiddenOnView {
+      resolved.hidden.removeAll { alwaysHiddenIDs.contains($0.id) }
+      remembered.hidden = resolved.hidden
+    } else {
+      resolved.hidden = known(remembered.hidden, plus: dividerKnown ? resolved.hidden : [])
+        .filter { !alwaysHiddenIDs.contains($0.id) }
+    }
+    let tucked = alwaysHiddenIDs.union(resolved.hidden.map(\.id))
+    resolved.shown.removeAll { tucked.contains($0.id) }
+    identified.insert(contentsOf: (resolved.alwaysHidden + resolved.hidden).filter { live[$0.id] == nil }, at: 0)
   }
 
   static let settleTime: TimeInterval = 0.6
@@ -170,7 +188,8 @@ public final class MenuBarItemStore: ObservableObject {
       tree: tree,
       agentPID: agent.pid,
       appInfo: { [apps] pid in apps.info(pid: pid) },
-      extras: { [accessibility] pid in accessibility.snapshot(pid: pid, root: .extrasMenuBar, maxDepth: 1) }
+      extras: { [accessibility] pid in accessibility.snapshot(pid: pid, root: .extrasMenuBar, maxDepth: 1) },
+      ownKey: { [ownKey] width in ownKey?(width) }
     )
   }
 

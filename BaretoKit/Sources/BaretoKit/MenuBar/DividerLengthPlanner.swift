@@ -39,13 +39,18 @@ public enum DividerLengthPlanner {
   }
 
   /// The lengths to step through when moving a divider from `current` to `target`.
-  public static func steps(from current: CGFloat, to target: CGFloat, strategy: HidingStrategy) -> [CGFloat] {
-    guard strategy == .overflow, target > current else { return [target] }
+  public static func steps(
+    from current: CGFloat,
+    to target: CGFloat,
+    strategy: HidingStrategy,
+    step: CGFloat = overflowGrowthStep
+  ) -> [CGFloat] {
+    guard strategy == .overflow, target > current, step > 0 else { return [target] }
     var steps: [CGFloat] = []
-    var length = current + overflowGrowthStep
+    var length = current + step
     while length < target {
       steps.append(length)
-      length += overflowGrowthStep
+      length += step
     }
     steps.append(target)
     return steps
@@ -53,6 +58,15 @@ public enum DividerLengthPlanner {
 
   /// Width of a filler while its section is revealed.
   public static let fillerRestLength: CGFloat = 1
+
+  /// Every boundary item gets a length of its own, a point apart, both at rest and when wide.
+  /// Only the display that owns the menu bar exposes an item's button; everywhere else Bareto
+  /// tells its own items apart by how wide their slots are.
+  public static func restLength(ordinal: Int, isFiller: Bool) -> CGFloat {
+    (isFiller ? fillerRestLength : revealedLength) + CGFloat(ordinal)
+  }
+
+  public static func wideLength(ordinal: Int, cap: CGFloat) -> CGFloat { max(revealedLength, cap - CGFloat(ordinal)) }
 
   /// How many fillers each divider needs so that the group is wider than the widest display,
   /// whatever the front app's menus leave free. Surplus width overflows by itself.

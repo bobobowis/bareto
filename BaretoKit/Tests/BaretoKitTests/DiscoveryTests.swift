@@ -193,6 +193,50 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     #expect(bars[0].overflowIndicator != nil)
   }
 
+  @Test func aDisplayThatShowsOnlyAppsBorrowsItemNamesFromTheOneThatShowsButtons() {
+    func appSlot(x: CGFloat, owner: Int32) -> AXSnapshot {
+      AXSnapshot(
+        role: "AXGroup",
+        frame: CGRect(x: x, y: 0, width: 30, height: 30),
+        pid: agentPID,
+        children: [AXSnapshot(role: "AXApplication", pid: owner)]
+      )
+    }
+    let tree = agentTree(windows: [
+      (
+        CGRect(x: 0, y: 0, width: 1512, height: 33),
+        [
+          slot(x: 1000, owner: 300, identifier: BaretoItems.alwaysHiddenDivider.key),
+          slot(x: 1100, owner: 300, identifier: BaretoItems.hiddenDivider.key),
+          slot(x: 1200, owner: 200, identifier: "sync"),
+          slot(x: 1300, owner: 300, identifier: BaretoItems.appIcon.key),
+        ]
+      ),
+      (
+        CGRect(x: 1512, y: 0, width: 2560, height: 30),
+        [
+          appSlot(x: 3000, owner: 300), appSlot(x: 3100, owner: 300), appSlot(x: 3200, owner: 200),
+          appSlot(x: 3300, owner: 300),
+        ]
+      ),
+    ])
+    let bars = MenuBarTreeParser.parseAgent(tree: tree, agentPID: agentPID, appInfo: lookup)
+    #expect(
+      bars[1].items.map(\.identifier) == [
+        BaretoItems.alwaysHiddenDivider.key, BaretoItems.hiddenDivider.key, "sync", BaretoItems.appIcon.key,
+      ]
+    )
+    #expect(bars[1].items.map(\.frame.minX) == [3000, 3100, 3200, 3300])
+  }
+
+  @Test func theWindowOfAnItemBeingDraggedIsNotABar() {
+    let tree = agentTree(windows: [
+      (CGRect(x: 0, y: 0, width: 1512, height: 33), [slot(x: 1400, owner: 200)]),
+      (CGRect(x: 1200, y: 0, width: 72, height: 33), [slot(x: 1210, owner: 200)]),
+    ])
+    #expect(MenuBarTreeParser.parseAgent(tree: tree, agentPID: agentPID, appInfo: lookup).count == 1)
+  }
+
   @Test func slotsOutsideTheBarAreMarkedOffScreen() {
     let tree = agentTree(windows: [
       (CGRect(x: 0, y: 0, width: 1512, height: 33), [slot(x: -400, owner: 200), slot(x: 1400, owner: 200)])
@@ -354,6 +398,18 @@ private func lookup(_ pid: Int32) -> RunningAppInfo? { knownApps.first { $0.pid 
     store.revealStateChanged(to: RevealState(hiddenShown: true))
     store.refresh()
     #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
+
+    // A read in which the divider cannot be recognized (it is mid-animation) changes nothing,
+    // even though the item is in the bar and looks shown.
+    accessibility.trees[agentPID] = [
+      .application: agentTree(windows: [
+        (bar, [slot(x: 1000, owner: 200, identifier: "tucked"), slot(x: 1300, owner: 300, identifier: "icon")])
+      ])
+    ]
+    store.revealStateChanged(to: .collapsed)
+    store.refresh()
+    #expect(store.sections.hidden.map(\.id.key) == ["tucked"])
+    #expect(store.sections.shown.map(\.id.key) == ["icon"])
 
     // Once its app quits there is nothing left to show.
     store.revealStateChanged(to: .collapsed)

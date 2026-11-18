@@ -34,6 +34,17 @@ private let alwaysHiddenDivider = BaretoItems.alwaysHiddenDivider
 }
 
 @Suite struct LayoutPlannerTests {
+  @Test func baretosOwnIconIsNeverHidden() {
+    let icon = BaretoItems.appIcon
+    let current = [icon, id("a"), alwaysHiddenDivider, hiddenDivider, id("s")]
+    let asked = BarLayout(shown: [id("s")], hidden: [id("a")], alwaysHidden: [icon])
+    let target = LayoutPlanner.targetOrder(current: current, layout: asked)
+    #expect(target == [alwaysHiddenDivider, id("a"), hiddenDivider, icon, id("s")])
+    // Left where the user dragged it by mistake, it is brought back too.
+    let kept = LayoutPlanner.targetOrder(current: current, layout: BarLayout(shown: [id("s")]))
+    #expect(kept.firstIndex(of: icon)! > kept.firstIndex(of: hiddenDivider)!)
+  }
+
   @Test func fillersSitBetweenTheirSectionAndItsDivider() {
     func filler(_ group: String, _ index: Int) -> MenuItemID {
       MenuItemID(bundleID: BaretoItems.bundleID, key: "filler.\(group).\(index)")
