@@ -25,6 +25,7 @@ make run       # builds, then launches the app
 make lint      # swift-format in strict mode
 make format    # rewrites sources in place
 make release   # Release build plus build/Bareto-<version>.dmg
+make install   # Release build copied to /Applications and started
 make clean     # removes build output
 ```
 

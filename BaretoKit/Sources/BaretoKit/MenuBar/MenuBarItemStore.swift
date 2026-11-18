@@ -51,6 +51,17 @@ public final class MenuBarItemStore: ObservableObject {
     lastRefresh = Date()
   }
 
+  /// Called when a settled read changes what the hidden sections are known to hold, so it can be
+  /// saved: after a relaunch the system puts Bareto's markers back only roughly, and positions
+  /// alone no longer say which items the user had hidden.
+  public var onSectionsKnown: ((_ hidden: [MenuItemID], _ alwaysHidden: [MenuItemID]) -> Void)?
+  private var lastReported: ([MenuItemID], [MenuItemID]) = ([], [])
+
+  /// What the hidden sections are known to hold right now.
+  public var knownSections: (hidden: [MenuItemID], alwaysHidden: [MenuItemID]) {
+    (remembered.hidden.map(\.id), remembered.alwaysHidden.map(\.id))
+  }
+
   /// Names Bareto's own boundary item from the width of its slot (see `StatusItemDividers`).
   public var ownKey: ((CGFloat) -> String?)?
 
@@ -97,6 +108,11 @@ public final class MenuBarItemStore: ObservableObject {
     } else {
       resolved.hidden = known(remembered.hidden, plus: dividerKnown ? resolved.hidden : [])
         .filter { !alwaysHiddenIDs.contains($0.id) }
+    }
+    let nowKnown = (remembered.hidden.map(\.id), remembered.alwaysHidden.map(\.id))
+    if nowKnown != lastReported {
+      lastReported = nowKnown
+      onSectionsKnown?(nowKnown.0, nowKnown.1)
     }
     let tucked = alwaysHiddenIDs.union(resolved.hidden.map(\.id))
     resolved.shown.removeAll { tucked.contains($0.id) }

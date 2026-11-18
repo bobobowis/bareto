@@ -86,6 +86,36 @@ public final class LayoutCoordinator {
     }
   }
 
+  /// Puts the named items back into the hidden sections and everything else into the shown one,
+  /// whatever the bar looks like now. Used at launch with the sections saved by the last run.
+  @discardableResult
+  public func restore(hidden: [MenuItemID], alwaysHidden: [MenuItemID]) async -> LayoutApplyResult {
+    guard !isApplying else { return LayoutApplyResult(planned: 0, moved: 0, failed: []) }
+    isApplying = true
+    defer { isApplying = false }
+    return await withEverythingRevealed {
+      let current = self.store.items.map(\.id)
+      let tucked = Set(hidden + alwaysHidden)
+      let layout = BarLayout(
+        shown: self.store.items.filter { !tucked.contains($0.id) && $0.baretoKind != .filler && !$0.isDivider }
+          .map(\.id),
+        hidden: hidden,
+        alwaysHidden: alwaysHidden
+      )
+      let target = LayoutPlanner.targetOrder(current: current, layout: layout)
+      let moves = LayoutPlanner.moves(from: current, to: target)
+      var result = LayoutApplyResult(planned: moves.count, moved: 0, failed: [])
+      for move in moves {
+        if await self.performVerified(move) {
+          result.moved += 1
+        } else {
+          result.failed.append(move.item)
+        }
+      }
+      return result
+    }
+  }
+
   private func performVerified(_ move: ItemMove) async -> Bool {
     for attempt in 0..<maxAttempts {
       if isSatisfied(move) { return true }

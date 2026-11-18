@@ -75,6 +75,18 @@ private func id(_ key: String) -> MenuItemID { SimulatedBar.id(key) }
     return (bar, store, coordinator, reveal)
   }
 
+  @Test func savedSectionsAreRestoredWhateverTheBarLooksLikeNow() async {
+    // After a relaunch the divider came back in the wrong place: "a" was hidden and now looks
+    // shown, "s" was shown and now looks hidden.
+    let (bar, _, coordinator, _) = make([id("s"), BaretoItems.hiddenDivider, id("a"), BaretoItems.appIcon])
+    let result = await coordinator.restore(hidden: [id("a")], alwaysHidden: [])
+    #expect(result.succeeded)
+    let divider = bar.order.firstIndex(of: BaretoItems.hiddenDivider)!
+    #expect(bar.order.firstIndex(of: id("a"))! < divider)
+    #expect(bar.order.firstIndex(of: id("s"))! > divider)
+    #expect(bar.order.firstIndex(of: BaretoItems.appIcon)! > divider)
+  }
+
   @Test func applyingALayoutRearrangesTheBar() async {
     let (bar, store, coordinator, _) = make([alwaysHiddenDivider, hiddenDivider, id("a"), id("b"), id("c"), id("d")])
     let layout = BarLayout(shown: [id("d"), id("a")], hidden: [id("c")], alwaysHidden: [id("b")])

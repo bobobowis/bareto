@@ -7,7 +7,7 @@ LINT_PATHS := BaretoKit/Sources BaretoKit/Tests BaretoKit/Package.swift App scri
 # Xcode is the supported toolchain. Without it, the build falls back to SwiftPM (see DECISIONS.md).
 HAS_XCODE := $(shell xcodebuild -version >/dev/null 2>&1 && echo yes || echo no)
 
-.PHONY: build test run stop lint format release clean signing project
+.PHONY: build test run stop lint format release clean signing project install
 
 signing:
 	@./scripts/setup-signing.sh
@@ -51,6 +51,11 @@ format:
 release:
 	$(MAKE) build CONFIG=Release
 	./scripts/make-dmg.sh build/Release/Bareto.app
+
+# Puts the Release build in /Applications, replacing any copy there, and starts it.
+install: release stop
+	rsync -a --delete build/Release/Bareto.app/ /Applications/Bareto.app/
+	open /Applications/Bareto.app
 
 clean:
 	git clean -fdX -- build BaretoKit/.build Bareto.xcodeproj

@@ -102,18 +102,38 @@ public final class StatusItemDividers: SectionDividing {
       }
     }
     self.state = state
-    // With everything collapsed the hidden group alone covers both sections. The always-hidden
-    // group only widens when the hidden section is on view and its own section is not.
     // An empty section needs no hiding; widening for it would only put the system's overflow
     // chevron in the bar with nothing behind it.
     let content = sectionsInUse()
-    setGroup(hidden, hiddenFillers, collapsed: !state.hiddenShown && (content.hidden || content.alwaysHidden))
-    setGroup(
-      alwaysHidden,
-      alwaysHiddenFillers,
-      collapsed: state.hiddenShown && !state.alwaysHiddenShown && content.alwaysHidden
-    )
+    // The always-hidden group stays wide whenever its section is not on view, also while the
+    // hidden group covers it. Were it widened only when the hidden section is revealed, the
+    // always-hidden items would be in the bar for the second it takes to widen.
+    let widening =
+      shrinkOrPlan(alwaysHidden, alwaysHiddenFillers, collapsed: !state.alwaysHiddenShown && content.alwaysHidden)
+      + shrinkOrPlan(hidden, hiddenFillers, collapsed: !state.hiddenShown && (content.hidden || content.alwaysHidden))
+    growth?.cancel()
+    growth = nil
+    guard !widening.isEmpty else { return }
+    guard strategy == .overflow else {
+      for (member, steps) in widening { member.length = steps.last ?? member.length }
+      return
+    }
+    let pause = stepMilliseconds
+    // One member after another, one step per frame: macOS 27 drops an item outright when the
+    // bar grows faster than about 40 pt per frame (measured: 40 pt every 4 ms and single jumps
+    // both make it discard Bareto's items instead of overflowing their neighbours).
+    growth = Task {
+      for (member, steps) in widening {
+        for step in steps {
+          guard !Task.isCancelled else { return }
+          member.length = step
+          try? await Task.sleep(for: .milliseconds(pause))
+        }
+      }
+    }
   }
+
+  private var growth: Task<Void, Never>?
 
   /// Position of an item in the fixed list of boundary items; it decides the item's own lengths.
   private func ordinal(of item: NSStatusItem) -> Int {
@@ -143,12 +163,16 @@ public final class StatusItemDividers: SectionDividing {
     return match?.button?.accessibilityIdentifier()
   }
 
-  private func setGroup(_ divider: NSStatusItem, _ fillers: [NSStatusItem], collapsed: Bool) {
+  /// Narrows a group at once, or returns the steps that widen it (the caller runs them in order).
+  private func shrinkOrPlan(
+    _ divider: NSStatusItem,
+    _ fillers: [NSStatusItem],
+    collapsed: Bool
+  ) -> [(NSStatusItem, [CGFloat])] {
     let key = ObjectIdentifier(divider)
     ramps[key]?.cancel()
     ramps[key] = nil
     let members = [divider] + fillers
-    members.forEach { ramps[ObjectIdentifier($0)]?.cancel() }
     let restingAlpha: CGFloat = divider === alwaysHidden ? Self.alwaysHiddenAlpha : 1
 
     guard collapsed else {
@@ -159,7 +183,7 @@ public final class StatusItemDividers: SectionDividing {
       for filler in fillers { filler.isVisible = isArranging }
       guard wasWide else {
         divider.button?.alphaValue = restingAlpha
-        return
+        return []
       }
       // The system slides the narrowed marker across the bar to its place; the glyph stays out
       // of sight until it has arrived.
@@ -173,40 +197,20 @@ public final class StatusItemDividers: SectionDividing {
         button.image = image
         button.needsDisplay = true
       }
-      return
+      return []
     }
 
     // The glyph is faded out rather than hidden: a hidden button drops out of the accessibility
     // tree on the display that owns the menu bar.
     divider.button?.alphaValue = 0
     for filler in fillers { filler.isVisible = true }
-    let plan = members.map { member in
-      (
+    return members.compactMap { member in
+      let target = wideLength(of: member)
+      guard abs(member.length - target) > 0.5 else { return nil }
+      return (
         member,
-        DividerLengthPlanner.steps(
-          from: member.length,
-          to: wideLength(of: member),
-          strategy: strategy,
-          step: growthStep
-        )
+        DividerLengthPlanner.steps(from: member.length, to: target, strategy: strategy, step: growthStep)
       )
-    }
-    guard strategy == .overflow else {
-      for (member, steps) in plan { member.length = steps.last ?? member.length }
-      return
-    }
-    let pause = stepMilliseconds
-    // One member after another, one step per frame: macOS 27 drops an item outright when the
-    // bar grows faster than about 40 pt per frame (measured: 40 pt every 4 ms and single jumps
-    // both make it discard Bareto's items instead of overflowing their neighbours).
-    ramps[key] = Task {
-      for (member, steps) in plan {
-        for step in steps {
-          guard !Task.isCancelled else { return }
-          member.length = step
-          try? await Task.sleep(for: .milliseconds(pause))
-        }
-      }
     }
   }
 
