@@ -27,7 +27,7 @@ struct ShelfPane: View {
           VStack(alignment: .leading, spacing: 6) {
             Toggle("Clicking the Bareto icon opens the Shelf", isOn: $model.config.shelf.openOnIconClick)
             Text(
-              "The Shelf is a small panel under the Bareto icon with everything you keep out of the menu bar. With this off, a click brings the hidden items back into the menu bar instead."
+              "The Shelf is a small panel under the Bareto icon with your menu bar items in groups. Click an icon there to open that item."
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -77,9 +77,13 @@ struct ShelfPane: View {
                 .frame(width: 18, height: 18)
                 Text(item.title)
                 Spacer()
-                Picker("Where \(item.title) lives", selection: placement(of: item)) {
-                  Text("Menu bar").tag(ShelfPlacement.menuBar)
-                  Text("Hidden").tag(ShelfPlacement.ungrouped)
+                Picker("Group of \(item.title)", selection: placement(of: item)) {
+                  if hides {
+                    Text("Menu bar").tag(ShelfPlacement.menuBar)
+                    Text("Hidden").tag(ShelfPlacement.ungrouped)
+                  } else {
+                    Text("No group").tag(ShelfPlacement.ungrouped)
+                  }
                   ForEach(model.config.shelf.groups) { group in
                     Text(group.name).tag(ShelfPlacement.group(group.id))
                   }
@@ -90,8 +94,13 @@ struct ShelfPane: View {
               }
               Divider()
             }
+          }
+
+          VStack(alignment: .leading, spacing: 6) {
+            Text("Advanced").font(.headline)
+            Toggle("Also take grouped and hidden items out of the menu bar", isOn: $model.config.shelf.hidesItems)
             Text(
-              "Bareto moves the item for you. It waits until you have let go of the mouse and keyboard, then the pointer moves by itself for a second."
+              "Off, Bareto never touches the menu bar: the Shelf simply lists every item, wherever macOS shows it. On, Bareto moves items out of the bar by dragging them, because macOS offers no other way. It waits until you have let go of the mouse and keyboard, the pointer moves by itself for a second, and it does not always succeed."
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -115,6 +124,7 @@ struct ShelfPane: View {
       .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
   }
 
+  private var hides: Bool { model.config.shelf.hidesItems }
   @State private var pending = 0
   @State private var desired: [MenuItemID: ShelfPlacement] = [:]
   private var busy: Bool { pending > 0 || editor.isApplying }
@@ -132,13 +142,18 @@ struct ShelfPane: View {
       get: {
         // While the item is on its way, the row shows where it is going.
         desired[item.id]
-          ?? ShelfLayout.placement(of: item.id, isHidden: isHidden(item), groups: model.config.shelf.groups)
+          ?? ShelfLayout.placement(
+            of: item.id,
+            isHidden: !hides || isHidden(item),
+            groups: model.config.shelf.groups
+          )
       },
       set: { new in
         let wasHidden = isHidden(item)
         model.config.shelf.groups = ShelfLayout.groups(model.config.shelf.groups, placing: item.id, at: new)
-        // Changing group needs no move: the item is out of the bar already.
-        guard wasHidden != (new != .menuBar) else { return }
+        // Nothing moves unless Bareto is asked to hide items, and changing group needs no move
+        // either: the item is out of the bar already.
+        guard hides, wasHidden != (new != .menuBar) else { return }
         frozen = frozen ?? liveItems
         desired[item.id] = new
         pending += 1

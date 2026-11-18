@@ -7,20 +7,26 @@ public final class ShelfModel: ObservableObject {
   @Published public private(set) var sections: [ShelfSection] = []
 
   private let store: MenuBarItemStore
-  private let groups: () -> [ShelfGroup]
+  private let settings: () -> ShelfSettings
   public var onOpen: ((MenuBarItem) -> Void)?
   public var onEdit: (() -> Void)?
 
-  public init(store: MenuBarItemStore, groups: @escaping () -> [ShelfGroup]) {
+  public init(store: MenuBarItemStore, settings: @escaping () -> ShelfSettings) {
     self.store = store
-    self.groups = groups
+    self.settings = settings
   }
 
-  /// Everything that is out of the bar, other apps' items only: Bareto's own markers are not
-  /// something to open.
+  /// Other apps' items: all of them, or, when Bareto also hides items, the ones out of the bar.
+  /// Apple's own (Wi-Fi, Control Center, the clock) are always in the bar and are left out, as
+  /// are Bareto's own.
   public func reload() {
-    let hidden = (store.sections.alwaysHidden + store.sections.hidden).filter { $0.baretoKind == nil }
-    sections = ShelfLayout.sections(hidden: hidden, groups: groups())
+    let current = settings()
+    let pool =
+      current.hidesItems
+      ? store.sections.alwaysHidden + store.sections.hidden
+      : store.sections.alwaysHidden + store.sections.hidden + store.sections.shown
+    let items = pool.filter { $0.baretoKind == nil && $0.id.bundleID != MenuBarTreeParser.agentBundleID }
+    sections = ShelfLayout.sections(hidden: items, groups: current.groups)
   }
 }
 
@@ -64,7 +70,11 @@ public final class ShelfItemOpener: NSObject {
   public func open(_ item: MenuBarItem) {
     let found = entries(of: item)
     guard !found.entries.isEmpty else {
-      Task { await fallback(item.id) }
+      // No menu to rebuild: the item opens a window or a popover of its own. It is pressed in
+      // its app directly; only if the app refuses is it pressed through the menu bar.
+      let pressed = accessibility.perform(
+        "AXPress", pid: found.target.pid, root: found.target.root, path: found.target.path)
+      if !pressed { Task { await fallback(item.id) } }
       return
     }
     pending = (found.target, item.id, found.entries)

@@ -1,8 +1,9 @@
 # Bareto
 
-A menu bar manager for macOS. Decide which menu bar items stay in the bar and which wait in the
-**Shelf**, a small panel under Bareto's icon where they sit in groups you name. Bareto also restyles
-the bar, switches layouts by itself as your situation changes, and lets you add your own live items.
+A menu bar organizer for macOS. The **Shelf**, a small panel under Bareto's icon, holds all your
+menu bar items in groups you name, and opens each from there. Optionally Bareto also takes items
+out of the bar. It can restyle the bar, switch layouts as your situation changes, and add live
+items of your own.
 
 The name is slang for a small bar, which is what the icon shows: a counter with a row of stools.
 
@@ -95,16 +96,18 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 
 ## Using Bareto
 
-- **Choose what stays in the bar:** Settings → Items and Groups lists every item with a picker: Menu
-  bar, Hidden, or one of your groups. Bareto moves the item for you. It waits until you have let go of
-  the mouse and keyboard, then the pointer moves by itself for a second.
-- **Groups:** add and name them in the same pane. A group is a block of the Shelf.
-- **Shelf:** click the Bareto icon. Everything out of the bar is there as app icons, group by group.
-  Click an icon to get that item's own menu. An item that opens a window instead of a menu is
-  brought back into the bar for as long as you use it. Right-click the Bareto icon for its own menu.
-- **Without the Shelf:** switch "Clicking the Bareto icon opens the Shelf" off, and a click brings
-  the hidden items back into the bar instead. You can also arrange by hand: hold ⌘ and drag an item
-  to the left of Bareto's `‹` marker; items left of the second, fainter marker are always hidden.
+- **Shelf:** click the Bareto icon. Every menu bar item of your other apps is there as an app icon,
+  group by group. Click an icon to get that item's own menu, or its window if it has no menu. This
+  also reaches items macOS has pushed into its own `«` because the bar is full. Right-click the Bareto
+  icon for Bareto's own menu.
+- **Groups:** Settings → Items and Groups. Add and name groups, then pick a group for each item.
+  Nothing in the menu bar changes when you do.
+- **Taking items out of the bar (optional, off by default):** the "Advanced" switch in the same
+  pane. With it on, each item's picker also offers Menu bar and Hidden, and Bareto moves hidden and
+  grouped items out of the bar by dragging them, since macOS offers no other way. It waits until you
+  have let go of the mouse and keyboard, the pointer then moves by itself for a second, and it can
+  fail. The Shelf then lists only what is out of the bar. Reveal, the Secondary Bar, layouts in
+  profiles and show/hide triggers only do something with this on.
 - **Secondary Bar:** a strip under the menu bar holding the hidden items; ←/→ and Return work in it.
 - **Command Bar:** search every item, the entries inside an item's menu (Tab), profiles, actions and
   clipboard history.
@@ -114,6 +117,8 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 - **Widgets:** CPU, GPU, memory, network, disk, battery, now playing, next event, clock, or a script.
 
 ### Known limits on macOS 27
+
+These apply when "take items out of the bar" is on:
 
 - Bringing hidden items back *into the bar* is not smooth: they slide, and the system's own `«`
   marker can show. That is why the Shelf is the default. What was tried and why it cannot be

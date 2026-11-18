@@ -18,10 +18,15 @@ public struct ShelfSettings: Codable, Equatable, Sendable {
   /// Clicking the Bareto icon opens the Shelf instead of bringing the items back into the bar.
   public var openOnIconClick: Bool
   public var groups: [ShelfGroup]
+  /// Off by default: Bareto leaves the menu bar exactly as it is and the Shelf lists every item.
+  /// On, Bareto also takes the grouped items out of the bar, which it can only do by dragging
+  /// them (macOS offers no other way), and the Shelf lists what is out of the bar.
+  public var hidesItems: Bool
 
-  public init(openOnIconClick: Bool = true, groups: [ShelfGroup] = []) {
+  public init(openOnIconClick: Bool = true, groups: [ShelfGroup] = [], hidesItems: Bool = false) {
     self.openOnIconClick = openOnIconClick
     self.groups = groups
+    self.hidesItems = hidesItems
   }
 }
 
@@ -40,7 +45,7 @@ public struct ShelfSection: Equatable, Identifiable, Sendable {
 }
 
 public enum ShelfLayout {
-  public static let ungroupedTitle = "Hidden"
+  public static let ungroupedTitle = "Other"
 
   /// The Shelf's blocks: each group with the hidden items it names, in the group's order, then
   /// the hidden items no group names. Empty blocks are left out. A group only ever shows items

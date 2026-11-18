@@ -51,7 +51,17 @@ public struct ConfigMigrator: Sendable {
 }
 
 public enum ConfigMigrations {
-  public static let all: [ConfigMigration] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7]
+  public static let all: [ConfigMigration] = [
+    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8,
+  ]
+
+  /// Version 8 adds the switch for taking items out of the bar. It starts off: from now on
+  /// Bareto leaves the bar alone unless asked.
+  static let v7ToV8 = ConfigMigration(fromVersion: 7) { json in
+    var shelf = json["shelf"] as? ConfigJSON ?? [:]
+    shelf["hidesItems"] = shelf["hidesItems"] ?? false
+    json["shelf"] = shelf
+  }
 
   /// Version 7 adds the Shelf and its groups.
   static let v6ToV7 = ConfigMigration(fromVersion: 6) { json in

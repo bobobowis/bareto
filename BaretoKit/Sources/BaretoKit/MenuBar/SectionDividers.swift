@@ -93,7 +93,30 @@ public final class StatusItemDividers: SectionDividing {
   public var lengths: (hidden: CGFloat, alwaysHidden: CGFloat) { (hidden.length, alwaysHidden.length) }
   public var fillerLengths: [CGFloat] { (hiddenFillers + alwaysHiddenFillers).map(\.length) }
 
+  /// Off, the markers and fillers are out of the bar altogether and nothing is ever hidden.
+  public var isEnabled = true {
+    didSet {
+      guard isEnabled != oldValue else { return }
+      if isEnabled {
+        hidden.isVisible = true
+        alwaysHidden.isVisible = true
+        apply(state)
+      } else {
+        ramps.values.forEach { $0.cancel() }
+        ramps = [:]
+        for item in [hidden, alwaysHidden] + hiddenFillers + alwaysHiddenFillers {
+          item.length = DividerLengthPlanner.revealedLength
+          item.isVisible = false
+        }
+      }
+    }
+  }
+
   public func apply(_ state: RevealState) {
+    guard isEnabled else {
+      self.state = state
+      return
+    }
     let isReveal = state.hiddenShown && !self.state.hiddenShown
     let started = DispatchTime.now().uptimeNanoseconds
     defer {

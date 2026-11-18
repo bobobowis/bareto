@@ -110,7 +110,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     )
     secondaryBarModel.style = { [model] in model!.config.activeProfile.secondaryBarStyle }
-    shelfModel = ShelfModel(store: store, groups: { [model] in model!.config.shelf.groups })
+    dividers.isEnabled = model.config.shelf.hidesItems
+    shelfModel = ShelfModel(store: store, settings: { [model] in model!.config.shelf })
     shelfOpener = ShelfItemOpener(store: store, accessibility: environment.accessibility) { [activator] id in
       _ = await activator!.activate(id)
     }
@@ -253,6 +254,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
       .store(in: &subscriptions)
     model.$config
+      .map(\.shelf.hidesItems)
+      .removeDuplicates()
+      .sink { [weak self] hides in
+        self?.dividers.isEnabled = hides
+        self?.store.scheduleRefresh(after: .seconds(1))
+      }
+      .store(in: &subscriptions)
+    model.$config
       .map(\.secondaryBar)
       .removeDuplicates()
       .sink { [weak self] secondaryBar in self?.updatePointerMonitoring(secondaryBar: secondaryBar) }
@@ -390,7 +399,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   /// Applies a layout that profiles or triggers asked for. Unlike a manual edit it is not saved
   /// back into the profile: a trigger's temporary change must not become the profile.
   private func applyAutomatedLayout(_ layout: BarLayout) async {
-    guard model.hasRequiredPermissions else { return }
+    guard model.hasRequiredPermissions, model.config.shelf.hidesItems else { return }
     store.refresh()
     guard layout != BarLayout(store.sections) else { return }
     let result = await coordinator.apply(layout, newItemPlacement: model.config.general.newItemPlacement)
@@ -635,6 +644,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   /// Hidden items are read while still on view, and put on the correct side of the dividers'
   /// fillers when the user has moved things by hand since the last time.
   private func normalizationBeforeHiding() -> (() async -> Void)? {
+    guard model.config.shelf.hidesItems else { return nil }
     guard store.strategy == .overflow, model.environment.permissions.isGranted(.accessibility), !coordinator.isApplying
     else { return nil }
     store.refresh()
@@ -653,7 +663,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   private func hideAfterLaunch() {
     Task {
       try? await Task.sleep(for: .milliseconds(600))
-      let canArrange = store.strategy == .overflow && model.environment.permissions.isGranted(.accessibility)
+      let canArrange =
+        model.config.shelf.hidesItems && store.strategy == .overflow
+        && model.environment.permissions.isGranted(.accessibility)
       // Automation may be applying the profile's layout already; the two must not interleave.
       while coordinator.isApplying { try? await Task.sleep(for: .milliseconds(100)) }
       // The active profile's layout is the one record of what is hidden. The system puts a
@@ -670,7 +682,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       // the list, is written into the profile. Not earlier, or the first read after launch,
       // which shows the bar before it has been put right, would replace the record.
       store.onSectionsKnown = { [weak self] hidden, alwaysHidden in
-        guard let self, !self.coordinator.isApplying, self.model.config.triggers.isEmpty else { return }
+        guard let self, self.model.config.shelf.hidesItems, !self.coordinator.isApplying,
+          self.model.config.triggers.isEmpty
+        else { return }
         var layout = self.model.config.activeProfile.layout
         guard layout.hidden != hidden || layout.alwaysHidden != alwaysHidden else { return }
         let tucked = Set(hidden + alwaysHidden)

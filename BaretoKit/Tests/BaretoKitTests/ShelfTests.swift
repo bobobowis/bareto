@@ -17,7 +17,7 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
   @Test func groupsComeFirstInTheirOwnOrderThenWhatIsLeft() {
     let work = ShelfGroup(name: "Work", members: [pass.id, vpn.id])
     let sections = ShelfLayout.sections(hidden: [vpn, drive, pass, zoom], groups: [work])
-    #expect(sections.map(\.title) == ["Work", "Hidden"])
+    #expect(sections.map(\.title) == ["Work", "Other"])
     #expect(sections[0].items.map(\.title) == ["pass", "vpn"])
     #expect(sections[1].items.map(\.title) == ["drive", "zoom"])
   }
@@ -53,6 +53,28 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
   @Test func iconsWrapIntoRows() {
     #expect(ShelfLayout.rows([1, 2, 3, 4, 5, 6, 7], columns: 3) == [[1, 2, 3], [4, 5, 6], [7]])
     #expect(ShelfLayout.rows([Int](), columns: 3).isEmpty)
+  }
+}
+
+@MainActor
+@Suite struct ShelfModelTests {
+  private func make(hides: Bool) -> ShelfModel {
+    let bar = SimulatedBar([SimulatedBar.id("tucked"), BaretoItems.hiddenDivider, SimulatedBar.id("inbar")])
+    let store = bar.makeStore()
+    store.refresh()
+    return ShelfModel(store: store) { ShelfSettings(hidesItems: hides) }
+  }
+
+  @Test func leftAloneTheBarIsListedInFull() {
+    let model = make(hides: false)
+    model.reload()
+    #expect(model.sections.flatMap(\.items).map(\.id.key) == ["tucked", "inbar"])
+  }
+
+  @Test func whenBaretoHidesItemsOnlyThoseOutOfTheBarAreListed() {
+    let model = make(hides: true)
+    model.reload()
+    #expect(model.sections.flatMap(\.items).map(\.id.key) == ["tucked"])
   }
 }
 
@@ -104,10 +126,20 @@ private func item(_ key: String, app: String = "com.example") -> MenuBarItem {
   @Test func versionSixFilesGainTheShelf() throws {
     var json: ConfigJSON = ["schemaVersion": 6]
     json = try ConfigMigrator.standard.migrate(json)
-    #expect(json["schemaVersion"] as? Int == 7)
+    #expect(json["schemaVersion"] as? Int == AppConfig.currentSchemaVersion)
     let shelf = try #require(json["shelf"] as? ConfigJSON)
     #expect(shelf["openOnIconClick"] as? Bool == true)
     #expect((shelf["groups"] as? [Any])?.isEmpty == true)
+    #expect(shelf["hidesItems"] as? Bool == false)
+  }
+
+  @Test func versionSevenFilesKeepTheirGroupsAndStopHiding() throws {
+    let group: ConfigJSON = ["id": UUID().uuidString, "name": "Work", "members": [Any]()]
+    var json: ConfigJSON = ["schemaVersion": 7, "shelf": ["openOnIconClick": true, "groups": [group]]]
+    json = try ConfigMigrator.standard.migrate(json)
+    let shelf = try #require(json["shelf"] as? ConfigJSON)
+    #expect((shelf["groups"] as? [ConfigJSON])?.first?["name"] as? String == "Work")
+    #expect(shelf["hidesItems"] as? Bool == false)
   }
 
   @Test func groupsSurviveARoundTrip() throws {
