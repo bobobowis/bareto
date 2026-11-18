@@ -38,6 +38,8 @@ public final class StatusItemDividers: SectionDividing {
   private let displayWidths: () -> [CGFloat]
   private var ramps: [ObjectIdentifier: Task<Void, Never>] = [:]
   public private(set) var state = RevealState.collapsed
+  /// Whether each hidden section currently holds any items.
+  public var sectionsInUse: () -> (hidden: Bool, alwaysHidden: Bool) = { (true, true) }
   /// How long the last reveal took to hand its new lengths to the system, in milliseconds.
   public private(set) var lastRevealMilliseconds: Double?
 
@@ -102,8 +104,15 @@ public final class StatusItemDividers: SectionDividing {
     self.state = state
     // With everything collapsed the hidden group alone covers both sections. The always-hidden
     // group only widens when the hidden section is on view and its own section is not.
-    setGroup(hidden, hiddenFillers, collapsed: !state.hiddenShown)
-    setGroup(alwaysHidden, alwaysHiddenFillers, collapsed: state.hiddenShown && !state.alwaysHiddenShown)
+    // An empty section needs no hiding; widening for it would only put the system's overflow
+    // chevron in the bar with nothing behind it.
+    let content = sectionsInUse()
+    setGroup(hidden, hiddenFillers, collapsed: !state.hiddenShown && (content.hidden || content.alwaysHidden))
+    setGroup(
+      alwaysHidden,
+      alwaysHiddenFillers,
+      collapsed: state.hiddenShown && !state.alwaysHiddenShown && content.alwaysHidden
+    )
   }
 
   private func setGroup(_ divider: NSStatusItem, _ fillers: [NSStatusItem], collapsed: Bool) {

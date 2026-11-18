@@ -84,7 +84,10 @@ public final class ItemActivator {
 
   private func press(_ item: MenuBarItem) -> ActivationOutcome {
     let target = store.pressTarget(for: item)
-    if accessibility.perform("AXPress", pid: target.pid, root: target.root, path: target.path) {
+    // On macOS 27 the slot holds the item's own button; pressing that reaches the owning app
+    // directly. The slot itself is the fallback for slots that hold no button.
+    let paths = store.strategy == .overflow ? [target.path + [0], target.path] : [target.path]
+    for path in paths where accessibility.perform("AXPress", pid: target.pid, root: target.root, path: path) {
       return .pressed
     }
     guard item.isOnScreen, item.frame.width > 0 else { return .failed }

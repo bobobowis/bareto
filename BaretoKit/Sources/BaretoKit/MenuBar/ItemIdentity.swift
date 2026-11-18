@@ -63,6 +63,7 @@ public enum ItemIdentity {
   /// the same key they are numbered left to right: `key`, `key#2`, `key#3`.
   public static func identify(_ raws: [RawMenuItem]) -> [MenuBarItem] {
     var seen: [MenuItemID: Int] = [:]
+    let itemsPerApp = Dictionary(grouping: raws, by: \.bundleID).mapValues(\.count)
     return raws.map { raw in
       let base = baseKey(identifier: raw.identifier, label: raw.label, title: raw.title)
       let baseID = MenuItemID(bundleID: raw.bundleID, key: base)
@@ -72,20 +73,27 @@ public enum ItemIdentity {
       let isOwn = raw.bundleID == BaretoItems.bundleID
       return MenuBarItem(
         id: id,
-        title: displayTitle(for: raw),
+        title: displayTitle(for: raw, isOnlyItemOfApp: itemsPerApp[raw.bundleID] == 1),
         ownerName: raw.ownerName,
         pid: raw.pid,
         frame: raw.frame,
-        baretoKind: isOwn ? BaretoItems.kind(forKey: base) : nil,
+        // One of Bareto's own items that could not be named (its button is briefly unreadable
+        // while it is being shown or hidden) is never a user's item: it counts as structure.
+        baretoKind: isOwn ? BaretoItems.kind(forKey: base) ?? .filler : nil,
         path: raw.path,
         isOnScreen: raw.isOnScreen
       )
     }
   }
 
-  static func displayTitle(for raw: RawMenuItem) -> String {
+  /// The app's name when the app has a single item: many items carry labels meant for code
+  /// ("menubarIcon") or none at all. An app with several items needs the labels to tell them
+  /// apart. Live values after a comma ("Wi‑Fi, connected, 3 bars") are dropped.
+  static func displayTitle(for raw: RawMenuItem, isOnlyItemOfApp: Bool = false) -> String {
+    if isOnlyItemOfApp, raw.bundleID != MenuBarTreeParser.agentBundleID { return raw.ownerName }
     for text in [raw.label, raw.title] {
-      if let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { return text }
+      let name = text?.split(separator: ",").first.map(String.init)?.trimmingCharacters(in: .whitespacesAndNewlines)
+      if let name, !name.isEmpty { return name }
     }
     return raw.ownerName
   }

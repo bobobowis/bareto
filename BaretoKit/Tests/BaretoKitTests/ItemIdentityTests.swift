@@ -49,8 +49,16 @@ import Testing
     let raws = [
       RawMenuItem(bundleID: "com.a", ownerName: "Alpha", pid: 1, label: "  "),
       RawMenuItem(bundleID: "com.b", ownerName: "Beta", pid: 2, label: "Beta Status"),
+      RawMenuItem(bundleID: "com.b", ownerName: "Beta", pid: 2, label: "Beta Sync, 3 files left"),
+      RawMenuItem(bundleID: "com.c", ownerName: "Gamma", pid: 3, title: "menubarIcon"),
     ]
-    #expect(ItemIdentity.identify(raws).map(\.title) == ["Alpha", "Beta Status"])
+    #expect(ItemIdentity.identify(raws).map(\.title) == ["Alpha", "Beta Status", "Beta Sync", "Gamma"])
+  }
+
+  @Test func ownItemsThatCannotBeNamedCountAsStructure() {
+    let raws = [RawMenuItem(bundleID: BaretoItems.bundleID, ownerName: "Bareto", pid: 9)]
+    #expect(ItemIdentity.identify(raws).first?.baretoKind == .filler)
+    #expect(SectionResolver.resolve(ItemIdentity.identify(raws)).shown.isEmpty)
   }
 
   @Test func ownItemsAreRecognized() {

@@ -72,6 +72,18 @@ them needs the Accessibility grant:
 - A divider only displaces its neighbours when it grows in small steps (10–40 pt work, 100 pt does not).
 - One status item has one length on every display, while the limit is per display.
 
+**Measured on 27.2 (2026-11-18), replacing the reports above where they differ.**
+
+- Items overflow leftmost first, until the rest fit. One capped divider does nothing on a 2560 pt display:
+  everything still fits.
+- An item too wide to be placed takes everything left of it out of the system's tree altogether; such items
+  are not even listed as overflowed. Hidden items therefore vanish for Bareto too (D18).
+- Growing in 40 pt steps works. Whether a single jump works was not tried.
+- Each status item gets 16 pt of chrome: a 1 pt item occupies 17 pt.
+- A status item made invisible (`isVisible = false`) keeps its place, across relaunches too.
+- An item dropped next to a divider lands directly beside it, on the near side of any invisible neighbours.
+- The system `«` chevron appears whenever something has overflowed, including Bareto's own fillers.
+
 **Decision.** Two hiding strategies behind one protocol (`HidingStrategy`, `SectionDividing`):
 
 - `pushOffScreen` (macOS 14–26): the spec's technique, length 10 000. **Cannot be tested on this Mac.**
@@ -79,14 +91,28 @@ them needs the Accessibility grant:
   steps one frame apart, so the items left of it stop fitting and overflow. Revealing narrows it to
   12 pt in a single step, which keeps reveal fast.
 
-**Cost.** On macOS 27 a "hidden" item is not gone: it sits in the system `«` menu. On wide displays
-with few items one capped divider may not cover the free room; extra filler items
-(`DividerLengthPlanner.fillersNeeded`) are planned for that once real measurements are possible.
+Each divider has **fillers** directly on its left: status items with no content that widen with it, enough
+that the group is wider than the widest display (three per divider for 1512 + 2560). Surplus width is harmless,
+the surplus fillers overflow themselves. At rest the fillers are invisible, so they leave no gap. With both
+sections empty nothing is widened at all.
+
+Because a dropped item lands between a divider and its fillers, the arrangement is put back in canonical order
+(section items, fillers, divider) before hiding whenever the hidden sections changed since last time
+(`LayoutCoordinator.normalize`). That costs one visible pass of drags after the user rearranges by hand.
+
+**Cost.** The system `«` chevron shows while anything is hidden. Hiding is slower than revealing: it reads the
+bar first. Untested: a single display, where one filler is exactly half the display wide.
 
 Sources: https://github.com/dwarvesf/hidden/pull/400, https://github.com/pnikolaidis/icemelt/pull/46,
 https://github.com/pnikolaidis/icemelt/issues/47.
 
-## D8. Moving items on macOS 27 is an open risk (SPEC §3.4 "Reordering")
+## D8. Moving items on macOS 27: the spec's ⌘-drag works (SPEC §3.4 "Reordering")
+
+**Resolved 2026-11-18.** Path 1 below works on 27.2 for Bareto's own items and for other apps' items; the
+alternatives were not needed. Two limits found: Apple's own items at the right end do not move, and an item
+dropped among them cannot always be moved back, so Bareto never places anything there.
+
+Original entry:
 
 The spec's synthesized ⌘-drag is implemented (`DragGesture`, `DragItemMover`) with verification and
 retry after each drag (`LayoutCoordinator`). Whether `MenuBarAgent` honours synthetic drags is
@@ -158,9 +184,37 @@ hang diagnostics at the next launch; Bareto writes them to `~/Library/Logs/Baret
 
 ## D17. Verification-only links
 
+Added 2026-11-18: `capture`, `move`, `divider`, `arrange` and `axpress` exist in debug builds only, because
+they capture the screen or move things. Links that posted clicks and key presses were written, used twice on
+Bareto's own icon, and removed: the owner declined synthesized input on their screen, and a link that any
+web page can open must not be able to click or type.
+
 `bareto://diagnose`, `snapshot`, `appearance` and `style` exist so the app can be checked from a terminal
 that may not capture the screen. They change nothing a user could not change in Settings, except
 `appearance`, which only forces Bareto's own windows light or dark until it quits.
+
+## D18. Hidden items are remembered, and read once at launch (changes SPEC §3.4 "Item discovery")
+
+On macOS 27 a hidden item is absent from the accessibility tree (D7), so the item list cannot be read while
+collapsed. The store keeps what each hidden section held when it was last on view and reports those items
+(marked not on screen) until their app quits. A section is only trusted once it has been on view for 0.6 s,
+because the bar lists it half empty while it animates.
+
+For the same reason Bareto no longer hides at the instant it launches: it reads the bar first, which leaves
+hidden items visible for about a second after launch.
+
+Not persisted: after a relaunch the memory is rebuilt from that first read.
+
+## D19. Accessibility reads are bounded per app
+
+The agent's tree holds elements owned by other apps, and the default six-second timeout applied to each of
+their attributes: one unresponsive app (Zoom here) made a read take over a minute. A process-wide 0.3 s
+timeout is set, and an app that fails to answer is skipped for 30 s. Reads still run on the main thread.
+
+## D20. Item names
+
+An app with a single item is shown under the app's name: many items label themselves for code ("menubarIcon")
+or not at all. Apps with several items keep their labels; live values after a comma are dropped.
 
 ## D5. Diagnostics hook for terminal verification
 

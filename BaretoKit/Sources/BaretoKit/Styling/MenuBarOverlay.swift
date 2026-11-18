@@ -137,7 +137,7 @@ final class MenuBarOverlayController {
   }
 
   private func makeWindow(for screen: BarScreen, model: OverlayModel) -> NSWindow {
-    let window = NSWindow(
+    let window = UnconstrainedWindow(
       contentRect: BarScreens.flip(screen.barRect),
       styleMask: .borderless,
       backing: .buffered,
@@ -159,4 +159,10 @@ final class MenuBarOverlayController {
     window.orderFrontRegardless()
     return window
   }
+}
+
+/// AppKit pushes a window that overlaps the menu bar down below it. The overlay belongs exactly
+/// there, so it opts out.
+private final class UnconstrainedWindow: NSWindow {
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }

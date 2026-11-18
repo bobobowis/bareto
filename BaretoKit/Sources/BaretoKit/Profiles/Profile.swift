@@ -40,11 +40,15 @@ public struct BarLayout: Codable, Equatable, Sendable {
     alwaysHidden.removeAll { $0 == id }
   }
 
-  /// Puts `id` into `section` at `index` (clamped), removing it from wherever it was.
+  /// Puts `id` into `section` at `index` (clamped), removing it from wherever it was. Without an
+  /// index the item goes next to the boundary it crosses: the left end of the shown section, the
+  /// right end of the others. The right end of the shown section belongs to Apple's own items,
+  /// which cannot be moved and do not let others settle among them.
   public mutating func place(_ id: MenuItemID, in section: MenuBarSection, at index: Int? = nil) {
     remove(id)
     var list = items(in: section)
-    list.insert(id, at: min(max(index ?? list.count, 0), list.count))
+    let fallback = section == .shown ? 0 : list.count
+    list.insert(id, at: min(max(index ?? fallback, 0), list.count))
     switch section {
     case .shown: shown = list
     case .hidden: hidden = list

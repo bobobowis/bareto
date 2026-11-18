@@ -83,6 +83,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     )
     images = ItemImageProvider(capture: SystemScreenRegionCapture())
     reveal.prepareToHide = { [weak self] in self?.normalizationBeforeHiding() }
+    dividers.sectionsInUse = { [weak self] in
+      guard let self, self.model.environment.permissions.isGranted(.accessibility) else { return (true, true) }
+      return (!self.store.sections.hidden.isEmpty, !self.store.sections.alwaysHidden.isEmpty)
+    }
     layoutEditor = LayoutEditorModel(model: model, store: store, coordinator: coordinator, images: images)
     notch = NotchController(model: model, store: store, coordinator: coordinator) { BarScreens.current() }
     secondaryBarModel = SecondaryBarModel(
@@ -470,50 +474,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "capture":
-      let height = query.first(where: { $0.name == "h" })?.value.flatMap(Double.init) ?? 40
-      Task { await Diagnostics.writeBarCaptures(height: height) }
-    case "divider":
-      func length(_ name: String) -> CGFloat? {
-        query.first(where: { $0.name == name })?.value.flatMap(Double.init).map { CGFloat($0) }
-      }
-      if let visible = query.first(where: { $0.name == "visible" })?.value {
-        dividers.setFillersVisibleForVerification(visible == "1")
-      }
-      dividers.setLengthsForVerification(
-        hidden: length("hidden"),
-        alwaysHidden: length("always"),
-        fillers: length("fillers")
-      )
-    case "move":
-      // bareto://move?item=<part of id>&left=<part of id> (or right=), optional ms= per event
-      func value(_ name: String) -> String? { query.first(where: { $0.name == name })?.value }
-      func find(_ part: String?) -> MenuBarItem? {
-        guard let part else { return nil }
-        return store.items.first { $0.id.description.contains(part) }
-      }
-      store.refresh()
-      let anchorLeft = find(value("left"))
-      let anchorRight = find(value("right"))
-      if let item = find(value("item")), let anchor = anchorLeft ?? anchorRight {
-        let destination: MoveDestination = anchorLeft != nil ? .leftOf(anchor.id) : .rightOf(anchor.id)
-        let interval = Duration.milliseconds(value("ms").flatMap(Int.init) ?? 12)
-        let mover = DragItemMover(pointer: SystemPointerEvents(), eventInterval: interval)
-        Task {
-          let done = await mover.perform(ItemMove(item: item.id, destination: destination), items: store.items)
-          Log.app.notice("move \(item.id.description) -> \(done)")
-        }
-      }
-    case "arrange":
-      reveal.setArranging(query.first(where: { $0.name == "on" })?.value == "1")
-    case "axpress":
-      let path = (query.first(where: { $0.name == "path" })?.value ?? "").split(separator: ".").compactMap { Int($0) }
-      if let agent = model.environment.runningApps.apps().first(where: {
-        $0.bundleID == MenuBarTreeParser.agentBundleID
-      }) {
-        let done = model.environment.accessibility.perform("AXPress", pid: agent.pid, root: .application, path: path)
-        Log.app.notice("axpress \(path) -> \(done)")
-      }
+    case "capture", "divider", "move", "arrange", "axpress":
+      #if DEBUG
+        handleMeasurementLink(url, query: query)
+      #else
+        Log.app.error("Unhandled URL: \(url.absoluteString, privacy: .public)")
+      #endif
     case "appearance":
       switch query.first(where: { $0.name == "mode" })?.value {
       case "light": NSApp.appearance = NSAppearance(named: .aqua)
@@ -528,6 +494,60 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       Log.app.error("Unhandled URL: \(url.absoluteString, privacy: .public)")
     }
   }
+
+  #if DEBUG
+    /// Links used while working out how a macOS version treats the bar. They move items and
+    /// capture the screen, so they exist in debug builds only.
+    private func handleMeasurementLink(_ url: URL, query: [URLQueryItem]) {
+      switch url.host {
+      case "capture":
+        let height = query.first(where: { $0.name == "h" })?.value.flatMap(Double.init) ?? 40
+        Task { await Diagnostics.writeBarCaptures(height: height) }
+      case "divider":
+        func length(_ name: String) -> CGFloat? {
+          query.first(where: { $0.name == name })?.value.flatMap(Double.init).map { CGFloat($0) }
+        }
+        if let visible = query.first(where: { $0.name == "visible" })?.value {
+          dividers.setFillersVisibleForVerification(visible == "1")
+        }
+        dividers.setLengthsForVerification(
+          hidden: length("hidden"),
+          alwaysHidden: length("always"),
+          fillers: length("fillers")
+        )
+      case "move":
+        // bareto://move?item=<part of id>&left=<part of id> (or right=), optional ms= per event
+        func value(_ name: String) -> String? { query.first(where: { $0.name == name })?.value }
+        func find(_ part: String?) -> MenuBarItem? {
+          guard let part else { return nil }
+          return store.items.first { $0.id.description.contains(part) }
+        }
+        store.refresh()
+        let anchorLeft = find(value("left"))
+        let anchorRight = find(value("right"))
+        if let item = find(value("item")), let anchor = anchorLeft ?? anchorRight {
+          let destination: MoveDestination = anchorLeft != nil ? .leftOf(anchor.id) : .rightOf(anchor.id)
+          let interval = Duration.milliseconds(value("ms").flatMap(Int.init) ?? 12)
+          let mover = DragItemMover(pointer: SystemPointerEvents(), eventInterval: interval)
+          Task {
+            let done = await mover.perform(ItemMove(item: item.id, destination: destination), items: store.items)
+            Log.app.notice("move \(item.id.description) -> \(done)")
+          }
+        }
+      case "arrange":
+        reveal.setArranging(query.first(where: { $0.name == "on" })?.value == "1")
+      case "axpress":
+        let path = (query.first(where: { $0.name == "path" })?.value ?? "").split(separator: ".").compactMap { Int($0) }
+        if let agent = model.environment.runningApps.apps().first(where: {
+          $0.bundleID == MenuBarTreeParser.agentBundleID
+        }) {
+          let done = model.environment.accessibility.perform("AXPress", pid: agent.pid, root: .application, path: path)
+          Log.app.notice("axpress \(path) -> \(done)")
+        }
+      default: break
+      }
+    }
+  #endif
 
   private var normalizedSignature: [MenuItemID]?
 

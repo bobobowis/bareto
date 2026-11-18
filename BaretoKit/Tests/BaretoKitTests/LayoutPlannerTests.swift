@@ -15,12 +15,14 @@ private let alwaysHiddenDivider = BaretoItems.alwaysHiddenDivider
     #expect(layout.section(of: id("a")) == .hidden)
   }
 
-  @Test func placeClampsTheIndexAndAppendsByDefault() {
-    var layout = BarLayout(shown: [id("a")])
+  @Test func placeClampsTheIndexAndDefaultsToTheBoundary() {
+    var layout = BarLayout(shown: [id("a")], hidden: [id("h")])
     layout.place(id("b"), in: .shown, at: 99)
     layout.place(id("c"), in: .shown)
     layout.place(id("d"), in: .shown, at: -4)
-    #expect(layout.shown == [id("d"), id("a"), id("b"), id("c")])
+    #expect(layout.shown == [id("d"), id("c"), id("a"), id("b")])
+    layout.place(id("e"), in: .hidden)
+    #expect(layout.hidden == [id("h"), id("e")])
   }
 
   @Test func relinkRewritesIDs() {

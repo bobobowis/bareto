@@ -176,7 +176,7 @@ private let external = BarScreen(frame: CGRect(x: -538, y: -1440, width: 2560, h
     let press = bar.accessibility.performed.last
     #expect(press?.action == "AXPress")
     #expect(press?.pid == SimulatedBar.agentPID)
-    #expect(press?.path == [0, 2])
+    #expect(press?.path == [0, 2, 0])
   }
 
   @Test func aHiddenItemIsRevealedFirst() async {
@@ -184,7 +184,7 @@ private let external = BarScreen(frame: CGRect(x: -538, y: -1440, width: 2560, h
     let outcome = await activator.activate(id("h"))
     #expect(outcome == .pressed)
     #expect(reveal.state == RevealState(hiddenShown: true))
-    #expect(bar.accessibility.performed.last?.path == [0, 0])
+    #expect(bar.accessibility.performed.last?.path == [0, 0, 0])
   }
 
   @Test func anAlwaysHiddenItemRevealsBothSections() async {

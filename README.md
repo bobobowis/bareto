@@ -4,9 +4,10 @@ A menu bar manager for macOS. Decide which menu bar items stay in view, which wa
 bring any of them back with a click or a key. Bareto also restyles the bar, switches layouts by
 itself as your situation changes, and lets you add your own live items.
 
-Status: every milestone in `SPEC.md` is built. Several could not be checked on a real menu bar on
-the development Mac; `PROGRESS.md` lists exactly what was verified, what was not, and what is still
-needed from a person. Read it before relying on a feature.
+Status: every milestone in `SPEC.md` is built. Hiding, revealing and rearranging were checked on a
+real macOS 27.2 menu bar; clicks, shortcuts and the panels' keyboard handling have not yet been tried
+by a person. `PROGRESS.md` lists exactly what was verified, what was not, and what is still needed.
+Read it before relying on a feature.
 
 ## Requirements
 
@@ -99,8 +100,9 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 - **Appearance:** glass, pills, outline, gradient or solid menu bar; spacing; spacers; groups.
 - **Widgets:** CPU, GPU, memory, network, disk, battery, now playing, next event, clock, or a script.
 
-On macOS 27 a hidden item is not gone: the system moves it into its own `«` overflow menu.
-See `DECISIONS.md` (D7).
+On macOS 27 items are hidden by making them overflow, so the system's own `«` marker appears in the
+bar while anything is hidden, and hidden items stay visible for about a second after Bareto launches.
+See `DECISIONS.md` (D7, D18).
 
 ## Controlling Bareto from outside
 
