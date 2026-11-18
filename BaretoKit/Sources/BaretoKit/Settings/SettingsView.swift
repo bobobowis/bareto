@@ -65,12 +65,30 @@ struct SettingsView: View {
   @EnvironmentObject private var navigation: SettingsNavigation
 
   var body: some View {
-    // The split view is given the window's size outright. Left to size itself it can take a
-    // pane's full content height and hang out of the window.
-    GeometryReader { window in
-      splitView.frame(width: window.size.width, height: window.size.height)
+    // A plain row of sidebar and pane, not a NavigationSplitView. The system split view sized
+    // itself to a pane's whole content whenever the pane was more than one scroll view (a
+    // notice above a list): 1897 points in a 580 point window, measured twice, and it ignored
+    // the size it was offered. Plain stacks take the window's size.
+    HStack(spacing: 0) {
+      List(SettingsPane.allCases, selection: $navigation.selection) { pane in
+        Label(pane.title, systemImage: pane.symbolName).tag(pane)
+      }
+      .listStyle(.sidebar)
+      .frame(width: 210)
+      Divider()
+      VStack(alignment: .leading, spacing: 0) {
+        Text(current.title)
+          .font(.title2.weight(.semibold))
+          .padding(.horizontal, 20)
+          .padding(.vertical, 12)
+          .accessibilityAddTraits(.isHeader)
+        Divider()
+        detail(for: current)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    .ignoresSafeArea()
+    .frame(minWidth: 720, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
     .alert(
       "Something went wrong",
       isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })
@@ -81,18 +99,7 @@ struct SettingsView: View {
     }
   }
 
-  private var splitView: some View {
-    NavigationSplitView {
-      List(SettingsPane.allCases, selection: $navigation.selection) { pane in
-        Label(pane.title, systemImage: pane.symbolName).tag(pane)
-      }
-      .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
-    } detail: {
-      detail(for: navigation.selection ?? .general)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .navigationTitle((navigation.selection ?? .general).title)
-    }
-  }
+  private var current: SettingsPane { navigation.selection ?? .general }
 
   @ViewBuilder
   private func detail(for pane: SettingsPane) -> some View {
