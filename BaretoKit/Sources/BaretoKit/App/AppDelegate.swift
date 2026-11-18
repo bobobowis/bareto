@@ -650,35 +650,35 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
 
   /// First hide after launch: the status items need a moment to appear in the bar before the
   /// arrangement can be read.
-  private static let savedSectionsKey = "lastKnownSections"
-
-  private struct SavedSections: Codable {
-    var hidden: [MenuItemID]
-    var alwaysHidden: [MenuItemID]
-  }
-
   private func hideAfterLaunch() {
-    let defaults = UserDefaults.standard
-    let saved = defaults.data(forKey: Self.savedSectionsKey)
-      .flatMap { try? JSONDecoder().decode(SavedSections.self, from: $0) }
     Task {
       try? await Task.sleep(for: .milliseconds(600))
       let canArrange = store.strategy == .overflow && model.environment.permissions.isGranted(.accessibility)
-      if canArrange, let saved, !(saved.hidden.isEmpty && saved.alwaysHidden.isEmpty) {
-        // The bar as the system rebuilt it is not trusted; the saved sections are put back.
-        await coordinator.restore(hidden: saved.hidden, alwaysHidden: saved.alwaysHidden)
+      // Automation may be applying the profile's layout already; the two must not interleave.
+      while coordinator.isApplying { try? await Task.sleep(for: .milliseconds(100)) }
+      // The active profile's layout is the one record of what is hidden. The system puts a
+      // relaunched app's markers back only roughly, so the bar is made to match the record.
+      let layout = model.config.activeProfile.layout
+      if canArrange, !layout.isEmpty {
+        _ = await coordinator.apply(layout, newItemPlacement: model.config.general.newItemPlacement)
         store.refresh()
         normalizedSignature = store.hiddenSectionsSignature
       } else if let work = normalizationBeforeHiding() {
         await work()
       }
-      // Saving starts only now, so the first, untrusted read cannot replace what was saved.
-      let save: ([MenuItemID], [MenuItemID]) -> Void = { hidden, alwaysHidden in
-        let sections = SavedSections(hidden: hidden, alwaysHidden: alwaysHidden)
-        defaults.set(try? JSONEncoder().encode(sections), forKey: Self.savedSectionsKey)
+      // From here on the record follows the bar: an item the owner drags by hand, or moves from
+      // the list, is written into the profile. Not earlier, or the first read after launch,
+      // which shows the bar before it has been put right, would replace the record.
+      store.onSectionsKnown = { [weak self] hidden, alwaysHidden in
+        guard let self, !self.coordinator.isApplying, self.model.config.triggers.isEmpty else { return }
+        var layout = self.model.config.activeProfile.layout
+        guard layout.hidden != hidden || layout.alwaysHidden != alwaysHidden else { return }
+        let tucked = Set(hidden + alwaysHidden)
+        layout.hidden = hidden
+        layout.alwaysHidden = alwaysHidden
+        layout.shown.removeAll { tucked.contains($0) }
+        self.model.config.activeProfile.layout = layout
       }
-      store.onSectionsKnown = save
-      if canArrange { save(store.knownSections.hidden, store.knownSections.alwaysHidden) }
       store.revealStateChanged(to: reveal.state)
       reveal.applyCurrentState()
       store.scheduleRefresh(after: .seconds(1))
