@@ -78,8 +78,8 @@ struct OnboardingView: View {
 
   private var welcome: some View {
     VStack(spacing: 14) {
-      Image(systemName: "rectangle.topthird.inset.filled")
-        .font(.system(size: 54))
+      Image(nsImage: BaretoGlyph.image(pointSize: 54))
+        .renderingMode(.template)
         .foregroundStyle(.tint)
       Text("Welcome to Bareto").font(.largeTitle.bold())
       Text(

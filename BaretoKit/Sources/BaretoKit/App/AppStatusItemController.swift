@@ -26,8 +26,7 @@ final class AppStatusItemController: NSObject, NSMenuDelegate {
     statusItem.autosaveName = "\(BaretoItems.bundleID).\(BaretoItems.appIcon.key)"
     statusItem.behavior = []
     if let button = statusItem.button {
-      button.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Bareto")
-      button.image?.isTemplate = true
+      button.image = BaretoGlyph.image()
       button.toolTip = "Bareto"
       button.setAccessibilityIdentifier(BaretoItems.appIcon.key)
       button.target = self

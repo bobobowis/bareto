@@ -1,13 +1,15 @@
 # Bareto
 
-A menu bar manager for macOS. Decide which menu bar items stay in view, which wait out of sight, and
-bring any of them back with a click or a key. Bareto also restyles the bar, switches layouts by
-itself as your situation changes, and lets you add your own live items.
+A menu bar manager for macOS. Decide which menu bar items stay in the bar and which wait in the
+**Shelf**, a small panel under Bareto's icon where they sit in groups you name. Bareto also restyles
+the bar, switches layouts by itself as your situation changes, and lets you add your own live items.
 
-Status: every milestone in `SPEC.md` is built. Hiding, revealing and rearranging were checked on a
-real macOS 27.2 menu bar; clicks, shortcuts and the panels' keyboard handling have not yet been tried
-by a person. `PROGRESS.md` lists exactly what was verified, what was not, and what is still needed.
-Read it before relying on a feature.
+The name is slang for a small bar, which is what the icon shows: a counter with a row of stools.
+
+Status: every milestone in `SPEC.md` is built, and the Shelf was added on top. Hiding, moving and
+listing items were checked on a real macOS 27.2 menu bar. Clicking through the Shelf, shortcuts and
+the panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists exactly
+what was verified, what was not, and what is still needed. Read it before relying on a feature.
 
 ## Requirements
 
@@ -30,6 +32,10 @@ make clean     # removes build output
 ```
 
 The first `make build` creates a signing identity (see "Signing"). No Xcode window is ever needed.
+
+`make install` is how to get the copy that Finder, Spotlight and launchers find. `make run` starts
+the copy in the build folder, which they do not list. Bareto has no Dock icon either way: look for
+the counter-and-stools icon in the menu bar.
 
 ## Permissions
 
@@ -89,12 +95,16 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 
 ## Using Bareto
 
-- **Hide items:** hold ⌘ and drag a menu bar item to the left of Bareto's `‹` marker. Items left of
-  the second, fainter marker are always hidden. Or use Settings → Menu Bar Layout.
-- **Reveal:** click the Bareto icon, press your shortcut, or (if switched on) rest or scroll the
-  pointer in the menu bar. Right-click the icon for its menu.
-- **Shelf:** click the Bareto icon for a panel with everything you keep out of the menu bar, in your own
-  groups. Click an icon there to open that item. Choose what goes where in Settings → Items and Groups.
+- **Choose what stays in the bar:** Settings → Items and Groups lists every item with a picker: Menu
+  bar, Hidden, or one of your groups. Bareto moves the item for you. It waits until you have let go of
+  the mouse and keyboard, then the pointer moves by itself for a second.
+- **Groups:** add and name them in the same pane. A group is a block of the Shelf.
+- **Shelf:** click the Bareto icon. Everything out of the bar is there as app icons, group by group.
+  Click an icon to get that item's own menu. An item that opens a window instead of a menu is
+  brought back into the bar for as long as you use it. Right-click the Bareto icon for its own menu.
+- **Without the Shelf:** switch "Clicking the Bareto icon opens the Shelf" off, and a click brings
+  the hidden items back into the bar instead. You can also arrange by hand: hold ⌘ and drag an item
+  to the left of Bareto's `‹` marker; items left of the second, fainter marker are always hidden.
 - **Secondary Bar:** a strip under the menu bar holding the hidden items; ←/→ and Return work in it.
 - **Command Bar:** search every item, the entries inside an item's menu (Tab), profiles, actions and
   clipboard history.
@@ -103,9 +113,15 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 - **Appearance:** glass, pills, outline, gradient or solid menu bar; spacing; spacers; groups.
 - **Widgets:** CPU, GPU, memory, network, disk, battery, now playing, next event, clock, or a script.
 
-On macOS 27 items are hidden by making them overflow, so the system's own `«` marker appears in the
-bar while anything is hidden, and hidden items stay visible for about a second after Bareto launches.
-See `DECISIONS.md` (D7, D18).
+### Known limits on macOS 27
+
+- Bringing hidden items back *into the bar* is not smooth: they slide, and the system's own `«`
+  marker can show. That is why the Shelf is the default. What was tried and why it cannot be
+  better yet is in `DECISIONS.md` (D21–D23).
+- Hidden items are visible for about a second after Bareto launches (D18).
+- Moving an item is done with a synthesized ⌘-drag. It fails if you move the mouse meanwhile, so
+  Bareto waits for a quiet moment and gives up after twelve seconds.
+- Run one copy only. A second copy quits at once.
 
 ## Controlling Bareto from outside
 
@@ -117,7 +133,8 @@ bareto://reveal                     bareto://item/hide?name=Dropbox
 bareto://hide                       bareto://item/toggle?name=Dropbox
 bareto://toggle                     bareto://item/open?name=Dropbox
 bareto://secondary-bar              bareto://focus?on=1
-bareto://command-bar                bareto://settings?pane=layout
+bareto://command-bar                bareto://settings?pane=shelf
+bareto://shelf
 ```
 
 AppleScript:
@@ -135,7 +152,7 @@ Reveal Hidden Menu Bar Items, Set Focus State.
 
 | What | Where |
 |---|---|
-| Settings | `~/Library/Application Support/Bareto/config.json` (versioned; older files are upgraded on load, unreadable ones are set aside, never overwritten) |
+| Settings, including Shelf groups | `~/Library/Application Support/Bareto/config.json` (versioned; older files are upgraded on load, unreadable ones are set aside, never overwritten) |
 | Hotkeys, license, first-launch date | the app's UserDefaults (`dev.bareto.Bareto`) |
 | Crash and hang reports | `~/Library/Logs/Bareto/` (never sent anywhere) |
 | Clipboard history | memory only; erased when Bareto quits |
@@ -151,6 +168,10 @@ open "bareto://diagnose?ax=1"   # also dumps the raw accessibility trees to ax-d
 open "bareto://snapshot"        # renders Bareto's own windows to snapshots/*.png
 ```
 
+Debug builds (`make run`) take a few more, for measuring how the system treats the bar: `capture`,
+`record`, `tune`, `move`, `divider`, `arrange`, `axpress`, `search`. They capture the screen or move items,
+so release builds ignore them.
+
 `Bareto.app/Contents/MacOS/Bareto --diagnose` prints the same snapshot for a fresh process.
 
 ## Project layout
@@ -161,6 +182,7 @@ BaretoKit/           Swift package with all code and tests
   Sources/BaretoKit/
     App/             launch, wiring, menu bar icon, diagnostics, updates
     MenuBar/         discovery, sections, dividers, reveal, moving, notch, activation
+    Shelf/           the dropdown with groups, and opening items from it
     SecondaryBar/    the floating strip
     CommandBar/      search, clipboard history
     Automation/      conditions, trigger engine, live system monitors

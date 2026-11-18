@@ -1,8 +1,8 @@
 // Draws Bareto's app icon and writes an .iconset folder.
 // Usage: swift scripts/make-icon.swift <output.iconset>   then   iconutil -c icns <output.iconset>
 //
-// The artwork is original: a rounded tile with a menu bar strip, three items in view and
-// two more fading out behind a divider.
+// The artwork is original. "Bareto" is slang for a small bar, so the icon is one seen from the
+// front: a long counter with a row of stools.
 import AppKit
 
 func drawIcon(pixels: Int) -> NSBitmapImageRep {
@@ -33,37 +33,40 @@ func drawIcon(pixels: Int) -> NSBitmapImageRep {
     NSColor(calibratedRed: 0.16, green: 0.19, blue: 0.45, alpha: 1),
   ])!.draw(in: tilePath, angle: -70)
 
-  // The menu bar strip.
-  let bar = NSRect(x: 180 * unit, y: 560 * unit, width: 664 * unit, height: 150 * unit)
-  let barPath = NSBezierPath(roundedRect: bar, xRadius: 75 * unit, yRadius: 75 * unit)
-  NSColor.white.withAlphaComponent(0.94).setFill()
-  barPath.fill()
+  let light = NSColor.white
+  let floorY = 300 * unit
 
-  let ink = NSColor(calibratedRed: 0.13, green: 0.20, blue: 0.40, alpha: 1)
-  let dotSize = 62 * unit
-  let centerY = bar.midY - dotSize / 2
-  // Right to left: three items in view, the divider, two items fading away.
-  let positions: [(x: CGFloat, alpha: CGFloat)] = [(742, 1), (648, 1), (554, 1), (384, 0.38), (290, 0.16)]
-  for position in positions {
-    ink.withAlphaComponent(position.alpha).setFill()
-    NSBezierPath(ovalIn: NSRect(x: position.x * unit, y: centerY, width: dotSize, height: dotSize)).fill()
+  // The counter's front, a shade lighter than the wall behind it.
+  let front = NSRect(x: 196 * unit, y: floorY, width: 632 * unit, height: 300 * unit)
+  light.withAlphaComponent(0.16).setFill()
+  NSBezierPath(roundedRect: front, xRadius: 18 * unit, yRadius: 18 * unit).fill()
+  // A rail along its foot.
+  light.withAlphaComponent(0.28).setFill()
+  NSBezierPath(rect: NSRect(x: 196 * unit, y: floorY + 34 * unit, width: 632 * unit, height: 12 * unit)).fill()
+
+  // The counter top: long, with a small overhang at both ends.
+  let top = NSRect(x: 160 * unit, y: 590 * unit, width: 704 * unit, height: 62 * unit)
+  light.withAlphaComponent(0.96).setFill()
+  NSBezierPath(roundedRect: top, xRadius: 31 * unit, yRadius: 31 * unit).fill()
+
+  // Four stools in front of it: seat, stem, footrest, base.
+  for centerX in [292, 438, 586, 732] as [CGFloat] {
+    let x = centerX * unit
+    light.withAlphaComponent(0.96).setFill()
+    let seat = NSRect(x: x - 56 * unit, y: 478 * unit, width: 112 * unit, height: 38 * unit)
+    NSBezierPath(roundedRect: seat, xRadius: 19 * unit, yRadius: 19 * unit).fill()
+    NSBezierPath(rect: NSRect(x: x - 9 * unit, y: floorY, width: 18 * unit, height: 180 * unit)).fill()
+    let rest = NSRect(x: x - 34 * unit, y: 372 * unit, width: 68 * unit, height: 14 * unit)
+    NSBezierPath(roundedRect: rest, xRadius: 7 * unit, yRadius: 7 * unit).fill()
+    let base = NSRect(x: x - 46 * unit, y: floorY - 8 * unit, width: 92 * unit, height: 20 * unit)
+    NSBezierPath(roundedRect: base, xRadius: 10 * unit, yRadius: 10 * unit).fill()
   }
-  let divider = NSBezierPath()
-  divider.move(to: NSPoint(x: 492 * unit, y: bar.midY + 34 * unit))
-  divider.line(to: NSPoint(x: 492 * unit, y: bar.midY - 34 * unit))
-  divider.lineWidth = 14 * unit
-  divider.lineCapStyle = .round
-  ink.withAlphaComponent(0.55).setStroke()
-  divider.stroke()
 
-  // The strip below: where the hidden items wait.
-  let shelf = NSRect(x: 300 * unit, y: 330 * unit, width: 424 * unit, height: 120 * unit)
-  let shelfPath = NSBezierPath(roundedRect: shelf, xRadius: 60 * unit, yRadius: 60 * unit)
-  NSColor.white.withAlphaComponent(0.22).setFill()
-  shelfPath.fill()
-  for x in [372, 481, 590] as [CGFloat] {
-    NSColor.white.withAlphaComponent(0.85).setFill()
-    NSBezierPath(ovalIn: NSRect(x: x * unit, y: shelf.midY - dotSize / 2, width: dotSize, height: dotSize)).fill()
+  // Three things on the counter, as on a menu bar.
+  for (centerX, height) in [(360, 70), (512, 96), (664, 70)] as [(CGFloat, CGFloat)] {
+    let glass = NSRect(x: (centerX - 22) * unit, y: top.maxY, width: 44 * unit, height: height * unit)
+    light.withAlphaComponent(0.55).setFill()
+    NSBezierPath(roundedRect: glass, xRadius: 10 * unit, yRadius: 10 * unit).fill()
   }
 
   NSGraphicsContext.restoreGraphicsState()
