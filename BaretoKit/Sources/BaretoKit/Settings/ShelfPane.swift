@@ -9,20 +9,21 @@ struct ShelfPane: View {
   @EnvironmentObject private var editor: LayoutEditorModel
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if !model.grantedPermissions.contains(.accessibility) {
-        NoticeBar(
-          text: "Bareto needs the Accessibility permission to see and move your menu bar items.",
-          actionTitle: "Grant…",
-          action: { model.grant(.accessibility) }
-        )
-      }
-      if let message = editor.message {
-        NoticeBar(text: message, actionTitle: "Refresh", action: { Task { await editor.refresh() } })
-      }
-      // A plain scrolling stack, not a Form: with a long list a grouped Form made the whole
-      // window's content jump out of place when a row changed.
-      ScrollView {
+    // The scroll view is the whole pane and the notices sit inside it. With a notice above the
+    // scroll view, the split view stopped treating the list as its scroller and grew to the
+    // list's full height: 2220 points in a 580 point window, measured.
+    ScrollView {
+      VStack(alignment: .leading, spacing: 0) {
+        if !model.grantedPermissions.contains(.accessibility) {
+          NoticeBar(
+            text: "Bareto needs the Accessibility permission to see and move your menu bar items.",
+            actionTitle: "Grant…",
+            action: { model.grant(.accessibility) }
+          )
+        }
+        if let message = editor.message {
+          NoticeBar(text: message, actionTitle: "Refresh", action: { Task { await editor.refresh() } })
+        }
         VStack(alignment: .leading, spacing: 22) {
           VStack(alignment: .leading, spacing: 6) {
             Toggle("Clicking the Bareto icon opens the Shelf", isOn: $model.config.shelf.openOnIconClick)

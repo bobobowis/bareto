@@ -65,6 +65,23 @@ struct SettingsView: View {
   @EnvironmentObject private var navigation: SettingsNavigation
 
   var body: some View {
+    // The split view is given the window's size outright. Left to size itself it can take a
+    // pane's full content height and hang out of the window.
+    GeometryReader { window in
+      splitView.frame(width: window.size.width, height: window.size.height)
+    }
+    .ignoresSafeArea()
+    .alert(
+      "Something went wrong",
+      isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })
+    ) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(model.lastError ?? "")
+    }
+  }
+
+  private var splitView: some View {
     NavigationSplitView {
       List(SettingsPane.allCases, selection: $navigation.selection) { pane in
         Label(pane.title, systemImage: pane.symbolName).tag(pane)
@@ -74,14 +91,6 @@ struct SettingsView: View {
       detail(for: navigation.selection ?? .general)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .navigationTitle((navigation.selection ?? .general).title)
-    }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(model.lastError ?? "")
     }
   }
 
