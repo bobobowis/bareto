@@ -19,6 +19,47 @@ import Testing
     #expect(timer.pendingDelay == nil)
   }
 
+  @Test func theBarCanBeLeftUntouchedUntilAsked() {
+    let dividers = FakeSectionDividers()
+    let controller = RevealController(
+      dividers: dividers,
+      timer: ManualRehideTimer(),
+      settings: GeneralSettings(),
+      applyInitialState: false
+    )
+    #expect(dividers.applied.isEmpty)
+    controller.applyCurrentState()
+    #expect(dividers.applied == [.collapsed])
+  }
+
+  @Test func hidingWaitsForPreparationWhenThereIsSome() async {
+    let (controller, dividers, _) = make()
+    controller.send(.showHidden)
+    var prepared = false
+    controller.prepareToHide = { { prepared = true } }
+    controller.send(.hideAll)
+    #expect(controller.state == .collapsed)
+    #expect(dividers.applied.last == RevealState(hiddenShown: true))
+    for _ in 0..<200 where dividers.applied.last != .collapsed { await Task.yield() }
+    #expect(prepared)
+    #expect(dividers.applied.last == .collapsed)
+  }
+
+  @Test func hidingIsImmediateWithoutPreparation() {
+    let (controller, dividers, _) = make()
+    controller.send(.showHidden)
+    controller.prepareToHide = { nil }
+    controller.send(.hideAll)
+    #expect(dividers.applied.last == .collapsed)
+  }
+
+  @Test func revealingNeverWaits() {
+    let (controller, dividers, _) = make()
+    controller.prepareToHide = { {} }
+    controller.send(.showHidden)
+    #expect(dividers.applied.last == RevealState(hiddenShown: true))
+  }
+
   @Test func toggleRevealsAndArmsTheTimer() {
     let (controller, dividers, timer) = make()
     controller.send(.toggleHidden)

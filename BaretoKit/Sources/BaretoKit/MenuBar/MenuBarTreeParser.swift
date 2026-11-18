@@ -5,10 +5,13 @@ public struct DisplayBar: Equatable, Sendable {
   public var frame: CGRect
   /// Leftmost first.
   public var items: [RawMenuItem]
+  /// Frame of the system's `«` button, present only while this display has overflowed items.
+  public var overflowIndicator: CGRect?
 
-  public init(frame: CGRect, items: [RawMenuItem]) {
+  public init(frame: CGRect, items: [RawMenuItem], overflowIndicator: CGRect? = nil) {
     self.frame = frame
     self.items = items
+    self.overflowIndicator = overflowIndicator
   }
 }
 
@@ -17,87 +20,142 @@ public enum MenuBarTreeParser {
   public static let agentBundleID = "com.apple.MenuBarAgent"
   static let systemExtraPrefix = "com.apple.menuextra"
 
+  static let overflowIndicatorID = "menu-bar-overflow-indicator"
+
   /// macOS 27+: `MenuBarAgent` exposes one window per display with one slot per status item.
-  /// A slot's content element belongs to the process that created the item, which is how an
-  /// item is told apart from the agent's own chrome. Apple's own extras are recognized by
-  /// their `com.apple.menuextra.*` identifiers instead.
+  /// What sits inside a slot varies (measured on 27.2):
+  ///
+  /// - the item's own button, owned by the app that created it: identity comes straight from it;
+  /// - the owning *application* element (or an element with no role when the app does not answer),
+  ///   which says whose item it is but not which one. Those are matched against the app's
+  ///   `AXExtrasMenuBar`, passed in through `extras`;
+  /// - a hosting view owned by the agent: one of Apple's own extras, named by the agent's
+  ///   separate "Menu Extras" bar in the same left-to-right order.
+  ///
+  /// Items the system has overflowed stay in the tree, stacked under the `«` indicator.
   public static func parseAgent(
     tree: AXSnapshot,
     agentPID: Int32,
-    appInfo: (Int32) -> RunningAppInfo?
+    appInfo: (Int32) -> RunningAppInfo?,
+    extras: (Int32) -> AXSnapshot? = { _ in nil }
   ) -> [DisplayBar] {
+    let systemExtras = tree.children
+      .filter { $0.role == "AXMenuBar" }
+      .flatMap { descendants(of: $0) }
+      .filter { $0.identifier?.hasPrefix(systemExtraPrefix) ?? false }
+      .sorted { ($0.frame?.minX ?? 0) < ($1.frame?.minX ?? 0) }
+    var extrasCache: [Int32: [AXSnapshot]] = [:]
+    func candidates(for pid: Int32) -> [AXSnapshot] {
+      if let cached = extrasCache[pid] { return cached }
+      let found = extras(pid)?.children ?? []
+      extrasCache[pid] = found
+      return found
+    }
+
     var bars: [DisplayBar] = []
-    for (index, window) in tree.children.enumerated() {
-      guard let windowFrame = window.frame, windowFrame.width > 0 else { continue }
+    for (windowIndex, window) in tree.children.enumerated() {
+      guard window.role != "AXMenuBar", let barFrame = window.frame, barFrame.width > 0 else { continue }
+      let indicator = window.children.first { $0.identifier == overflowIndicatorID }?.frame
       var items: [RawMenuItem] = []
-      collect(
-        node: window,
-        path: [index],
-        inheritedFrame: windowFrame,
-        agentPID: agentPID,
-        appInfo: appInfo,
-        barFrame: windowFrame,
-        into: &items
-      )
-      items.sort { $0.frame.minX < $1.frame.minX }
-      bars.append(DisplayBar(frame: windowFrame, items: items))
+      var systemSlots: [(frame: CGRect, path: [Int])] = []
+      var unresolved: [Int32: [(frame: CGRect, path: [Int])]] = [:]
+      var resolved: [Int32: [AXSnapshot]] = [:]
+
+      func onScreen(_ frame: CGRect) -> Bool {
+        guard frame.width > 0, barFrame.intersects(frame) else { return false }
+        if let indicator, frame.intersects(indicator) { return false }
+        return true
+      }
+      func append(pid: Int32, source: AXSnapshot?, frame: CGRect, path: [Int], bundleID: String? = nil) {
+        let owner =
+          appInfo(pid) ?? RunningAppInfo(pid: pid, bundleID: "process.\(pid)", name: "pid \(pid)")
+        items.append(
+          RawMenuItem(
+            bundleID: bundleID ?? owner.bundleID,
+            ownerName: owner.name,
+            pid: pid,
+            identifier: source?.identifier,
+            title: source?.title,
+            label: source?.label,
+            frame: frame,
+            path: path,
+            isOnScreen: onScreen(frame)
+          )
+        )
+      }
+
+      for (slotIndex, slot) in window.children.enumerated() {
+        guard slot.identifier != overflowIndicatorID, let content = slot.children.first else {
+          // Older shape: an item placed directly in the window.
+          if slot.pid != agentPID, slot.pid != 0, let frame = slot.frame {
+            append(pid: slot.pid, source: slot, frame: frame, path: [windowIndex, slotIndex])
+          } else if slot.identifier?.hasPrefix(systemExtraPrefix) ?? false, let frame = slot.frame {
+            append(pid: agentPID, source: slot, frame: frame, path: [windowIndex, slotIndex])
+          }
+          continue
+        }
+        // The slot is drawn by the agent, so its frame is the reliable one, and pressing the
+        // slot works whatever is inside it.
+        let frame = slot.frame ?? content.frame ?? .zero
+        let path = [windowIndex, slotIndex]
+        if content.pid == agentPID || content.pid == 0 {
+          if content.identifier?.hasPrefix(systemExtraPrefix) ?? false {
+            append(pid: agentPID, source: content, frame: frame, path: path)
+          } else {
+            systemSlots.append((frame, path))
+          }
+        } else if content.role == nil || content.role == "AXApplication" {
+          unresolved[content.pid, default: []].append((frame, path))
+        } else {
+          resolved[content.pid, default: []].append(content)
+          append(pid: content.pid, source: content, frame: frame, path: path)
+        }
+      }
+
+      for (slot, extra) in zip(systemSlots.sorted { $0.frame.minX < $1.frame.minX }, systemExtras) {
+        append(pid: agentPID, source: extra, frame: slot.frame, path: slot.path)
+      }
+      for slot in systemSlots.dropFirst(systemExtras.count) {
+        append(pid: agentPID, source: nil, frame: slot.frame, path: slot.path)
+      }
+
+      for (pid, slots) in unresolved {
+        var remaining = candidates(for: pid)
+        for known in resolved[pid] ?? [] {
+          let match =
+            remaining.firstIndex { $0.identifier != nil && $0.identifier == known.identifier }
+            ?? closest(to: known.frame?.width ?? 0, in: remaining)
+          if let match { remaining.remove(at: match) }
+        }
+        remaining.sort { ($0.frame?.minX ?? 0) < ($1.frame?.minX ?? 0) }
+        let ordered = slots.sorted { $0.frame.minX < $1.frame.minX }
+        if ordered.count == remaining.count {
+          for (slot, extra) in zip(ordered, remaining) {
+            append(pid: pid, source: extra, frame: slot.frame, path: slot.path)
+          }
+        } else {
+          for slot in ordered {
+            let match = closest(to: slot.frame.width, in: remaining)
+            append(pid: pid, source: match.map { remaining.remove(at: $0) }, frame: slot.frame, path: slot.path)
+          }
+        }
+      }
+
+      // Overflowed items sit left of everything still in the bar.
+      items.sort { ($0.isOnScreen ? 1 : 0, $0.frame.minX) < ($1.isOnScreen ? 1 : 0, $1.frame.minX) }
+      bars.append(DisplayBar(frame: barFrame, items: items, overflowIndicator: indicator))
     }
     return bars
   }
 
-  private static func collect(
-    node: AXSnapshot,
-    path: [Int],
-    inheritedFrame: CGRect,
-    agentPID: Int32,
-    appInfo: (Int32) -> RunningAppInfo?,
-    barFrame: CGRect,
-    into items: inout [RawMenuItem]
-  ) {
-    for (index, child) in node.children.enumerated() {
-      let childPath = path + [index]
-      // A slot is drawn by the agent, so its own frame is the reliable one.
-      let frame = child.frame ?? inheritedFrame
-      let isForeign = child.pid != agentPID && child.pid != 0
-      let isSystemExtra = child.identifier?.hasPrefix(systemExtraPrefix) ?? false
-      if isForeign || isSystemExtra {
-        let owner =
-          appInfo(child.pid)
-          ?? RunningAppInfo(pid: child.pid, bundleID: "process.\(child.pid)", name: "pid \(child.pid)")
-        let slotFrame = node.pid == agentPID && node.frame != nil && isForeign ? node.frame ?? frame : frame
-        items.append(
-          RawMenuItem(
-            bundleID: owner.bundleID,
-            ownerName: owner.name,
-            pid: child.pid,
-            identifier: child.identifier ?? firstDescendantValue(of: child, \.identifier),
-            title: child.title ?? firstDescendantValue(of: child, \.title),
-            label: child.label ?? firstDescendantValue(of: child, \.label),
-            frame: slotFrame,
-            path: childPath,
-            isOnScreen: slotFrame.width > 0 && barFrame.intersects(slotFrame)
-          )
-        )
-      } else {
-        collect(
-          node: child,
-          path: childPath,
-          inheritedFrame: frame,
-          agentPID: agentPID,
-          appInfo: appInfo,
-          barFrame: barFrame,
-          into: &items
-        )
-      }
-    }
+  private static func descendants(of node: AXSnapshot) -> [AXSnapshot] {
+    node.children.flatMap { [$0] + descendants(of: $0) }
   }
 
-  private static func firstDescendantValue(of node: AXSnapshot, _ keyPath: KeyPath<AXSnapshot, String?>) -> String? {
-    for child in node.children {
-      if let value = child[keyPath: keyPath] { return value }
-      if let value = firstDescendantValue(of: child, keyPath) { return value }
+  private static func closest(to width: CGFloat, in candidates: [AXSnapshot]) -> Int? {
+    candidates.indices.min {
+      abs((candidates[$0].frame?.width ?? 0) - width) < abs((candidates[$1].frame?.width ?? 0) - width)
     }
-    return nil
   }
 
   /// macOS 14–26: every app lists its own status items under `AXExtrasMenuBar`.

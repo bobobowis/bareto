@@ -69,6 +69,10 @@ public enum BaretoItems {
   public static let hiddenDivider = MenuItemID(bundleID: bundleID, key: "divider.hidden")
   public static let alwaysHiddenDivider = MenuItemID(bundleID: bundleID, key: "divider.alwaysHidden")
 
+  public static func isFiller(_ id: MenuItemID, group: String) -> Bool {
+    id.bundleID == bundleID && id.key.hasPrefix("filler.\(group).")
+  }
+
   public static func kind(forKey key: String) -> BaretoItemKind? {
     switch key {
     case appIcon.key: .appIcon

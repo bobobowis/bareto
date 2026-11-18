@@ -115,10 +115,10 @@ let alwaysHiddenDividerItem = makeItem(BaretoItems.alwaysHiddenDivider.key, kind
   }
 
   @Test func fillersCoverRoomBeyondOneDivider() {
-    #expect(DividerLengthPlanner.fillersNeeded(room: 600, cap: 740) == 0)
-    #expect(DividerLengthPlanner.fillersNeeded(room: 741, cap: 740) == 1)
-    #expect(DividerLengthPlanner.fillersNeeded(room: 2900, cap: 1904) == 1)
-    #expect(DividerLengthPlanner.fillersNeeded(room: 3000, cap: 740) == 3)
+    #expect(DividerLengthPlanner.fillerCount(strategy: .pushOffScreen, displayWidths: [2560]) == 0)
+    #expect(DividerLengthPlanner.fillerCount(strategy: .overflow, displayWidths: [1512]) == 1)
+    #expect(DividerLengthPlanner.fillerCount(strategy: .overflow, displayWidths: [1512, 2560]) == 3)
+    #expect(DividerLengthPlanner.fillerCount(strategy: .overflow, displayWidths: []) == 0)
   }
 }
 

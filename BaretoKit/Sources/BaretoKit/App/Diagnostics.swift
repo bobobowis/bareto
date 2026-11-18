@@ -39,6 +39,8 @@ public struct DiagnosticsSnapshot: Codable, Equatable, Sendable {
     public var hiddenDividerLength: Double
     public var alwaysHiddenDividerLength: Double
     public var barCount: Int
+    /// One line per display: its width, then each item as `owner/key@x+width`, `!` when overflowed.
+    public var bars: [String] = []
     public var order: [String]
     public var shown: [Item]
     public var hidden: [Item]
@@ -118,7 +120,7 @@ public enum Diagnostics {
     let apps = environment.runningApps.apps()
     var dump = Dump(agent: nil, extras: [:])
     if let agent = apps.first(where: { $0.bundleID == MenuBarTreeParser.agentBundleID }) {
-      dump.agent = environment.accessibility.snapshot(pid: agent.pid, root: .application, maxDepth: 8)
+      dump.agent = environment.accessibility.snapshot(pid: agent.pid, root: .application, maxDepth: 4)
     }
     for app in apps {
       if let extras = environment.accessibility.snapshot(pid: app.pid, root: .extrasMenuBar, maxDepth: 2) {
@@ -157,6 +159,20 @@ public enum Diagnostics {
   /// Renders each of Bareto's visible windows to a PNG by drawing its view tree, which needs
   /// no Screen Recording permission. System materials and Liquid Glass do not draw this way,
   /// so the pictures show layout and content, not the final look.
+  /// Captures the top strip of every display, so the real menu bar can be checked from a terminal.
+  public static func writeBarCaptures(height: CGFloat) async {
+    let directory = outputURL.deletingLastPathComponent().appendingPathComponent("snapshots", isDirectory: true)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let capture = SystemScreenRegionCapture()
+    for (index, display) in NSScreen.screens.map({ BarScreens.flip($0.frame) }).enumerated() {
+      let strip = CGRect(x: display.minX, y: display.minY, width: display.width, height: height)
+      guard let image = await capture.capture(strip) else { continue }
+      let bitmap = NSBitmapImageRep(cgImage: image)
+      guard let png = bitmap.representation(using: .png, properties: [:]) else { continue }
+      try? png.write(to: directory.appendingPathComponent("bar-\(index).png"), options: .atomic)
+    }
+  }
+
   public static func writeWindowSnapshots() {
     let directory = outputURL.deletingLastPathComponent().appendingPathComponent("snapshots", isDirectory: true)
     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

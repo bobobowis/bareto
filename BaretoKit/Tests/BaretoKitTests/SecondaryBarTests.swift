@@ -86,7 +86,7 @@ import Testing
     #expect(outcome == .pressed)
     #expect(dismissed == 1)
     #expect(reveal.state.hiddenShown)
-    #expect(simulated.accessibility.performed.last?.path == [0, 1, 0])
+    #expect(simulated.accessibility.performed.last?.path == [0, 1])
   }
 
   @Test func selectionSurvivesAReloadWhenStillValid() {

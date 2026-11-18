@@ -32,6 +32,29 @@ private let alwaysHiddenDivider = BaretoItems.alwaysHiddenDivider
 }
 
 @Suite struct LayoutPlannerTests {
+  @Test func fillersSitBetweenTheirSectionAndItsDivider() {
+    func filler(_ group: String, _ index: Int) -> MenuItemID {
+      MenuItemID(bundleID: BaretoItems.bundleID, key: "filler.\(group).\(index)")
+    }
+    // "a" was dropped beside the divider and landed right of the fillers; one hidden filler
+    // has strayed into the always-hidden group.
+    let current = [
+      filler("alwaysHidden", 1), filler("hidden", 1), alwaysHiddenDivider, filler("hidden", 2), id("a"),
+      hiddenDivider, id("s"),
+    ]
+    let layout = BarLayout(shown: [id("s")], hidden: [id("a")], alwaysHidden: [])
+    let target = LayoutPlanner.targetOrder(current: current, layout: layout)
+    #expect(
+      target == [
+        filler("alwaysHidden", 1), alwaysHiddenDivider, id("a"), filler("hidden", 1), filler("hidden", 2),
+        hiddenDivider, id("s"),
+      ]
+    )
+    let moves = LayoutPlanner.moves(from: current, to: target)
+    #expect(LayoutPlanner.apply(moves, to: current) == target)
+    #expect(moves.count == 2)
+  }
+
   @Test func targetOrderPutsSectionsAroundTheDividers() {
     let current = [alwaysHiddenDivider, hiddenDivider, id("a"), id("b"), id("c")]
     let layout = BarLayout(shown: [id("c")], hidden: [id("b")], alwaysHidden: [id("a")])

@@ -51,11 +51,14 @@ public enum DividerLengthPlanner {
     return steps
   }
 
-  /// How many extra full-width fillers a display needs so that everything left of the divider
-  /// overflows. On wide displays the room between the app menus and the shown items can exceed
-  /// what one capped divider covers.
-  public static func fillersNeeded(room: CGFloat, cap: CGFloat) -> Int {
-    guard cap > 0, room > cap else { return 0 }
-    return Int(((room - cap) / (cap + overflowChrome)).rounded(.up))
+  /// Width of a filler while its section is revealed.
+  public static let fillerRestLength: CGFloat = 1
+
+  /// How many fillers each divider needs so that the group is wider than the widest display,
+  /// whatever the front app's menus leave free. Surplus width overflows by itself.
+  public static func fillerCount(strategy: HidingStrategy, displayWidths: [CGFloat]) -> Int {
+    guard strategy == .overflow, let widest = displayWidths.max(), widest > 0 else { return 0 }
+    let slot = overflowCap(displayWidths: displayWidths) + overflowChrome
+    return max(0, Int((widest / slot).rounded(.up)) - 1)
   }
 }

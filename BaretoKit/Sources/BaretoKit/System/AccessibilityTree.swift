@@ -57,8 +57,14 @@ public protocol AccessibilityReading: AnyObject {
 public final class SystemAccessibility: AccessibilityReading {
   /// A hung app must not stall Bareto: every accessibility call is an IPC round trip.
   private let messagingTimeout: Float = 0.3
+  private var silentUntil: [pid_t: Date] = [:]
 
-  public init() {}
+  public init() {
+    // The per-element timeout below only covers the app asked first. The menu bar agent's tree
+    // holds elements that belong to other apps, and those fall back to this process-wide
+    // setting; the system default of six seconds per attribute would stall on one hung app.
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), messagingTimeout)
+  }
 
   public func snapshot(pid: Int32, root: AXRoot, maxDepth: Int) -> AXSnapshot? {
     guard let element = rootElement(pid: pid, root: root) else { return nil }
@@ -76,6 +82,7 @@ public final class SystemAccessibility: AccessibilityReading {
   }
 
   private func rootElement(pid: Int32, root: AXRoot) -> AXUIElement? {
+    if let until = silentUntil[pid], until > Date() { return nil }
     let application = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(application, messagingTimeout)
     switch root {
@@ -88,10 +95,20 @@ public final class SystemAccessibility: AccessibilityReading {
   private func snapshot(of element: AXUIElement, depth: Int) -> AXSnapshot {
     var pid: pid_t = 0
     AXUIElementGetPid(element, &pid)
+    // An app that does not answer would time out again on every attribute of every element it
+    // owns, so it is left alone for a while after the first failure.
+    if let until = silentUntil[pid], until > Date() { return AXSnapshot(pid: pid) }
+    var roleValue: CFTypeRef?
+    let roleStatus = AXUIElementCopyAttributeValue(element, "AXRole" as CFString, &roleValue)
+    if roleStatus == .cannotComplete, pid != getpid() {
+      silentUntil[pid] = Date().addingTimeInterval(30)
+      return AXSnapshot(pid: pid)
+    }
+    if roleStatus == .invalidUIElement { return AXSnapshot(pid: pid) }
     var actionNames: CFArray?
     AXUIElementCopyActionNames(element, &actionNames)
     return AXSnapshot(
-      role: stringAttribute(element, "AXRole"),
+      role: roleValue as? String,
       subrole: stringAttribute(element, "AXSubrole"),
       identifier: stringAttribute(element, "AXIdentifier"),
       title: stringAttribute(element, "AXTitle"),

@@ -66,7 +66,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       revealState: { [weak self] in self?.reveal.state ?? .collapsed }
     )
     dividers = StatusItemDividers(strategy: strategy)
-    reveal = RevealController(dividers: dividers, timer: SystemRehideTimer(), settings: model.config.general)
+    reveal = RevealController(
+      dividers: dividers,
+      timer: SystemRehideTimer(),
+      settings: model.config.general,
+      applyInitialState: false
+    )
 
     let pointer = SystemPointerEvents()
     coordinator = LayoutCoordinator(store: store, mover: DragItemMover(pointer: pointer), reveal: reveal)
@@ -77,6 +82,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       reveal: reveal
     )
     images = ItemImageProvider(capture: SystemScreenRegionCapture())
+    reveal.prepareToHide = { [weak self] in self?.normalizationBeforeHiding() }
     layoutEditor = LayoutEditorModel(model: model, store: store, coordinator: coordinator, images: images)
     notch = NotchController(model: model, store: store, coordinator: coordinator) { BarScreens.current() }
     secondaryBarModel = SecondaryBarModel(
@@ -152,6 +158,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
 
     automation.start()
     store.startObserving()
+    hideAfterLaunch()
     store.scheduleRefresh(after: .seconds(1))
 
     if !model.config.hasCompletedOnboarding || !model.hasRequiredPermissions {
@@ -198,8 +205,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   }
 
   private func observe() {
-    reveal.onStateChange = { [weak self] _ in
-      self?.store.scheduleRefresh()
+    reveal.onStateChange = { [weak self] state in
+      self?.store.revealStateChanged(to: state)
+      self?.store.scheduleRefresh(after: .milliseconds(800))
       self?.updatePointerMonitoring()
     }
     model.$config
@@ -462,6 +470,50 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
+    case "capture":
+      let height = query.first(where: { $0.name == "h" })?.value.flatMap(Double.init) ?? 40
+      Task { await Diagnostics.writeBarCaptures(height: height) }
+    case "divider":
+      func length(_ name: String) -> CGFloat? {
+        query.first(where: { $0.name == name })?.value.flatMap(Double.init).map { CGFloat($0) }
+      }
+      if let visible = query.first(where: { $0.name == "visible" })?.value {
+        dividers.setFillersVisibleForVerification(visible == "1")
+      }
+      dividers.setLengthsForVerification(
+        hidden: length("hidden"),
+        alwaysHidden: length("always"),
+        fillers: length("fillers")
+      )
+    case "move":
+      // bareto://move?item=<part of id>&left=<part of id> (or right=), optional ms= per event
+      func value(_ name: String) -> String? { query.first(where: { $0.name == name })?.value }
+      func find(_ part: String?) -> MenuBarItem? {
+        guard let part else { return nil }
+        return store.items.first { $0.id.description.contains(part) }
+      }
+      store.refresh()
+      let anchorLeft = find(value("left"))
+      let anchorRight = find(value("right"))
+      if let item = find(value("item")), let anchor = anchorLeft ?? anchorRight {
+        let destination: MoveDestination = anchorLeft != nil ? .leftOf(anchor.id) : .rightOf(anchor.id)
+        let interval = Duration.milliseconds(value("ms").flatMap(Int.init) ?? 12)
+        let mover = DragItemMover(pointer: SystemPointerEvents(), eventInterval: interval)
+        Task {
+          let done = await mover.perform(ItemMove(item: item.id, destination: destination), items: store.items)
+          Log.app.notice("move \(item.id.description) -> \(done)")
+        }
+      }
+    case "arrange":
+      reveal.setArranging(query.first(where: { $0.name == "on" })?.value == "1")
+    case "axpress":
+      let path = (query.first(where: { $0.name == "path" })?.value ?? "").split(separator: ".").compactMap { Int($0) }
+      if let agent = model.environment.runningApps.apps().first(where: {
+        $0.bundleID == MenuBarTreeParser.agentBundleID
+      }) {
+        let done = model.environment.accessibility.perform("AXPress", pid: agent.pid, root: .application, path: path)
+        Log.app.notice("axpress \(path) -> \(done)")
+      }
     case "appearance":
       switch query.first(where: { $0.name == "mode" })?.value {
       case "light": NSApp.appearance = NSAppearance(named: .aqua)
@@ -477,6 +529,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     }
   }
 
+  private var normalizedSignature: [MenuItemID]?
+
+  /// Hidden items are read while still on view, and put on the correct side of the dividers'
+  /// fillers when the user has moved things by hand since the last time.
+  private func normalizationBeforeHiding() -> (() async -> Void)? {
+    guard store.strategy == .overflow, model.environment.permissions.isGranted(.accessibility), !coordinator.isApplying
+    else { return nil }
+    store.refresh()
+    let signature = store.hiddenSectionsSignature
+    guard signature != normalizedSignature else { return nil }
+    return { [weak self] in
+      guard let self else { return }
+      await self.coordinator.normalize()
+      self.store.refresh()
+      self.normalizedSignature = self.store.hiddenSectionsSignature
+    }
+  }
+
+  /// First hide after launch: the status items need a moment to appear in the bar before the
+  /// arrangement can be read.
+  private func hideAfterLaunch() {
+    Task {
+      try? await Task.sleep(for: .milliseconds(600))
+      if let work = normalizationBeforeHiding() { await work() }
+      store.revealStateChanged(to: reveal.state)
+      reveal.applyCurrentState()
+      store.scheduleRefresh(after: .seconds(1))
+    }
+  }
+
   private func menuBarDiagnostics() -> DiagnosticsSnapshot.MenuBar {
     func describe(_ items: [MenuBarItem]) -> [DiagnosticsSnapshot.Item] {
       items.map {
@@ -489,7 +571,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
         )
       }
     }
-    return DiagnosticsSnapshot.MenuBar(
+    var diagnostics = DiagnosticsSnapshot.MenuBar(
       strategy: store.strategy.rawValue,
       reveal: reveal.state,
       hiddenDividerLength: dividers.lengths.hidden,
@@ -524,5 +606,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       crashReports: CrashReports.count(),
       lastRevealMilliseconds: dividers.lastRevealMilliseconds
     )
+    diagnostics.bars = store.bars.map { bar in
+      let items = ItemIdentity.identify(bar.items).map {
+        "\($0.id.bundleID.split(separator: ".").last ?? "")/\($0.id.key)@\(Int($0.frame.minX))+\(Int($0.frame.width))\($0.isOnScreen ? "" : "!")"
+      }
+      return
+        "read=\(Int(store.lastRefreshMilliseconds))ms w=\(Int(bar.frame.width)) overflow=\(bar.overflowIndicator != nil) | "
+        + items.joined(separator: " ")
+    }
+    return diagnostics
   }
 }

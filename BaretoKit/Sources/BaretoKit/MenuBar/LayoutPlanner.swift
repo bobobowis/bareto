@@ -27,7 +27,10 @@ public enum LayoutPlanner {
     newItemPlacement: MenuBarSection = .shown
   ) -> [MenuItemID] {
     let present = Set(current)
-    let dividers = [BaretoItems.alwaysHiddenDivider, BaretoItems.hiddenDivider]
+    // Fillers travel with their divider: they sit directly left of it, right of the section's items.
+    let hiddenFillers = current.filter { BaretoItems.isFiller($0, group: "hidden") }
+    let alwaysHiddenFillers = current.filter { BaretoItems.isFiller($0, group: "alwaysHidden") }
+    let dividers = [BaretoItems.alwaysHiddenDivider, BaretoItems.hiddenDivider] + hiddenFillers + alwaysHiddenFillers
     func wanted(_ ids: [MenuItemID]) -> [MenuItemID] {
       var seen = Set<MenuItemID>()
       return ids.filter { present.contains($0) && !dividers.contains($0) && seen.insert($0).inserted }
@@ -55,9 +58,9 @@ public enum LayoutPlanner {
       }
     }
 
-    var order = alwaysHidden
+    var order = alwaysHidden + alwaysHiddenFillers
     if present.contains(BaretoItems.alwaysHiddenDivider) { order.append(BaretoItems.alwaysHiddenDivider) }
-    order += hidden
+    order += hidden + hiddenFillers
     if present.contains(BaretoItems.hiddenDivider) { order.append(BaretoItems.hiddenDivider) }
     order += shown
     return order

@@ -62,6 +62,30 @@ public final class LayoutCoordinator {
     }
   }
 
+  /// Puts the current arrangement back in canonical form: every section's items left of that
+  /// section's fillers and divider. Needed after the user rearranges by hand, because an item
+  /// dropped beside a divider lands between the divider and its (then absent) fillers.
+  @discardableResult
+  public func normalize() async -> LayoutApplyResult {
+    guard !isApplying else { return LayoutApplyResult(planned: 0, moved: 0, failed: []) }
+    isApplying = true
+    defer { isApplying = false }
+    return await withEverythingRevealed {
+      let current = self.store.items.map(\.id)
+      let target = LayoutPlanner.targetOrder(current: current, layout: BarLayout(self.store.sections))
+      let moves = LayoutPlanner.moves(from: current, to: target)
+      var result = LayoutApplyResult(planned: moves.count, moved: 0, failed: [])
+      for move in moves {
+        if await self.performVerified(move) {
+          result.moved += 1
+        } else {
+          result.failed.append(move.item)
+        }
+      }
+      return result
+    }
+  }
+
   private func performVerified(_ move: ItemMove) async -> Bool {
     for attempt in 0..<maxAttempts {
       if isSatisfied(move) { return true }
@@ -90,11 +114,13 @@ public final class LayoutCoordinator {
     if before != fullyRevealed {
       if !before.hiddenShown { reveal.send(.showHidden) }
       if !reveal.state.alwaysHiddenShown { reveal.send(.toggleAlwaysHidden) }
-      try? await Task.sleep(for: settle * 2)
     }
     reveal.send(.interactionBegan)
+    reveal.setArranging(true)
+    try? await Task.sleep(for: settle * 2)
     store.refresh()
     let value = await body()
+    reveal.setArranging(false)
     reveal.send(.interactionEnded)
     if !before.isAnythingShown {
       reveal.send(.hideAll)

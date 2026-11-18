@@ -57,21 +57,45 @@ public final class RevealController: ObservableObject {
   private let dividers: any SectionDividing
   private let timer: any RehideTiming
   public var onStateChange: ((RevealState) -> Void)?
+  /// Asked just before something is hidden. Returns work that must finish first (putting the
+  /// boundary items back in order), or nil when hiding can go ahead at once.
+  public var prepareToHide: (() -> (() async -> Void)?)?
 
-  public init(dividers: any SectionDividing, timer: any RehideTiming, settings: GeneralSettings) {
+  /// `applyInitialState: false` leaves the bar untouched until `applyCurrentState()`, so the
+  /// items can be read once before anything is hidden.
+  public init(
+    dividers: any SectionDividing,
+    timer: any RehideTiming,
+    settings: GeneralSettings,
+    applyInitialState: Bool = true
+  ) {
     self.dividers = dividers
     self.timer = timer
     machine = RevealMachine(autoRehide: settings.autoRehide, delay: settings.autoRehideDelay)
     state = machine.state
-    dividers.apply(machine.state)
+    if applyInitialState { dividers.apply(machine.state) }
   }
+
+  public func applyCurrentState() { dividers.apply(state) }
+
+  public func setArranging(_ arranging: Bool) { dividers.setArranging(arranging) }
 
   public func send(_ event: RevealEvent) {
     for effect in machine.handle(event) {
       switch effect {
       case .apply(let newState):
+        let hides =
+          (state.hiddenShown && !newState.hiddenShown) || (state.alwaysHiddenShown && !newState.alwaysHiddenShown)
         state = newState
-        dividers.apply(newState)
+        if hides, let work = prepareToHide?() {
+          Task { [weak self] in
+            await work()
+            guard let self, self.state == newState else { return }
+            self.dividers.apply(newState)
+          }
+        } else {
+          dividers.apply(newState)
+        }
         onStateChange?(newState)
       case .scheduleRehide(let delay):
         timer.start(after: delay) { [weak self] in self?.send(.rehideTimerFired) }
