@@ -20,6 +20,9 @@ final class CurtainController: NSObject {
   /// How often the marker has been seen to move, for diagnostics.
   private var markerMoves = 0
   private var dragWatch: Timer?
+  private var modifierMonitors: [Any] = []
+  /// While ⌘ is held the covers let clicks through and fade, so a covered item can be ⌘-dragged.
+  private var passThrough = false
 
   /// How often the picture behind the cover is taken again while a cover is up. Wallpapers that
   /// change through the day post no notification.
@@ -50,6 +53,9 @@ final class CurtainController: NSObject {
     scheduleRehide()
     layout()
     refreshBackdrops()
+    // Items may have moved since the bar was last read; covers laid out from old frames would
+    // stay on the spot where an item used to be.
+    if settings.enabled { store.scheduleRefresh(after: .milliseconds(50)) }
   }
 
   func toggle() { setState(state.toggled) }
@@ -178,6 +184,20 @@ final class CurtainController: NSObject {
         }
       )
     }
+    let flags: (NSEvent) -> Void = { [weak self] event in
+      let command = event.modifierFlags.contains(.command)
+      Task { @MainActor in self?.setPassThrough(command) }
+    }
+    if let global = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: flags) {
+      modifierMonitors.append(global)
+    }
+    let local = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+      flags(event)
+      return event
+    }
+    if let local {
+      modifierMonitors.append(local)
+    }
     observers.append(
       DistributedNotificationCenter.default().addObserver(
         forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
@@ -194,6 +214,17 @@ final class CurtainController: NSObject {
       DistributedNotificationCenter.default().removeObserver(observer)
     }
     observers = []
+    modifierMonitors.forEach(NSEvent.removeMonitor)
+    modifierMonitors = []
+    setPassThrough(false)
+  }
+
+  private func setPassThrough(_ on: Bool) {
+    guard on != passThrough else { return }
+    passThrough = on
+    covers.forEach { $0.windows.forEach { $0.setPassThrough(on) } }
+    // A ⌘-drag may have moved items about; read the bar again once the key is let go.
+    if !on { store.scheduleRefresh(after: .milliseconds(150)) }
   }
 
   private func windowMoved(_ window: ObjectIdentifier?) {
@@ -249,6 +280,7 @@ final class CurtainController: NSObject {
       while covers[index].windows.count < ranges.count {
         let window = CoverWindow()
         window.onHover = { [weak self] inside in self?.hoverChanged(inside) }
+        window.setPassThrough(passThrough)
         covers[index].windows.append(window)
       }
       for (window, range) in zip(covers[index].windows, ranges) {
@@ -312,7 +344,7 @@ final class CurtainController: NSObject {
 }
 
 /// One display's cover: a window just above the menu bar that shows the bar's own background
-/// and takes the clicks meant for what is underneath.
+/// and takes the clicks meant for what is underneath, except while ⌘ is held.
 private final class CoverWindow: NSPanel {
   var onHover: ((Bool) -> Void)?
   private let cover = CoverView()
@@ -339,6 +371,12 @@ private final class CoverWindow: NSPanel {
 
   /// AppKit would push a window that overlaps the menu bar down below it.
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+  /// Lets clicks reach the item underneath and fades the cover so the user sees what they grab.
+  func setPassThrough(_ on: Bool) {
+    ignoresMouseEvents = on
+    alphaValue = on ? 0.25 : 1
+  }
 
   func place(at rect: CGRect, on screen: BarScreen, picture: CGImage?) {
     let frame = BarScreens.flip(rect)
@@ -396,7 +434,8 @@ private final class CoverView: NSView {
   override func mouseEntered(with event: NSEvent) { onHover?(true) }
   override func mouseExited(with event: NSEvent) { onHover?(false) }
 
-  // Clicks stop here, so a covered item cannot be opened by accident.
+  // Clicks stop here, so a covered item cannot be opened by accident. Holding ⌘ lets them through
+  // (`setPassThrough`), so a covered item can still be ⌘-dragged.
   override func mouseDown(with event: NSEvent) {}
   override func rightMouseDown(with event: NSEvent) {}
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

@@ -392,7 +392,10 @@ hiding cannot be that on macOS 27 (D7, D23, D26), so nothing is hidden for real:
 - The cover shows a picture of the bar's background: the display captured with every window at the
   menu bar's level or above left out (`SystemBarBackdropCapture`). Measured on 27.2: the bar is one
   window per display, titled "Menubar", at level 24, and the picture matches the real bar pixel
-  for pixel on both displays. Without Screen Recording the cover is a blur. The capture never
+  for pixel on both displays. Without Screen Recording the cover is a blur.
+- Holding ⌘ makes the covers let clicks through and fade to a quarter, so a covered item can be
+  ⌘-dragged (2026-12-21: the owner now can ⌘-drag items). The bar is read again when ⌘ is let go and
+  whenever the picks change in Settings, so a cover never stays where an item used to be. The capture never
   includes the bar's own window (2026-11-24: not even its icons), so the dark line along the bar's
   bottom edge cannot be copied; covers stop 1 pt short of the bottom so that line stays whole.
 - An optional `|` marker further left makes an always-hidden section: it stays covered when the
