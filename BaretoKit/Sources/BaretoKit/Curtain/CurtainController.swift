@@ -186,7 +186,7 @@ final class CurtainController: NSObject {
     }
     let flags: (NSEvent) -> Void = { [weak self] event in
       let command = event.modifierFlags.contains(.command)
-      Task { @MainActor in self?.setPassThrough(command) }
+      Task { @MainActor in self?.commandChanged(command) }
     }
     if let global = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: flags) {
       modifierMonitors.append(global)
@@ -217,6 +217,13 @@ final class CurtainController: NSObject {
     modifierMonitors.forEach(NSEvent.removeMonitor)
     modifierMonitors = []
     setPassThrough(false)
+  }
+
+  /// ⌘ alone is pressed all day for shortcuts, so it lifts the covers only with the pointer in the
+  /// bar, where a ⌘-drag can start. Pressing ⌘ elsewhere and then moving into the bar counts too:
+  /// the cover's hover reports it.
+  private func commandChanged(_ down: Bool) {
+    setPassThrough(down && NotchGeometry.isInBar(BarScreens.pointerLocation, screens: BarScreens.current()))
   }
 
   private func setPassThrough(_ on: Bool) {
@@ -334,6 +341,10 @@ final class CurtainController: NSObject {
 
   private func hoverChanged(_ inside: Bool) {
     hoverTask?.cancel()
+    if inside, NSEvent.modifierFlags.contains(.command) {
+      setPassThrough(true)
+      return
+    }
     guard inside, settings.revealOnHover, state == .closed else { return }
     hoverTask = Task { [weak self] in
       try? await Task.sleep(for: Self.hoverDelay)
