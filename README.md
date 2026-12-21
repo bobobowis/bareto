@@ -115,7 +115,7 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 - **Secondary Bar:** the same items in the same groups, as a strip under the menu bar; ←/→ and
   Return work in it. It opens from its hotkey, when the pointer rests in the menu bar, or from the
   Bareto icon (Settings → General → "Clicking the Bareto icon opens").
-- **Profiles and triggers:** a profile is a look (bar style, Secondary Bar style, spacing). Pair one
+- **Profiles and triggers:** a profile is a look (bar style, Secondary Bar style). Pair one
   with a display setup, or let conditions such as battery, Wi-Fi, microphone or time of day switch
   profile for you.
 - **Appearance:** glass, outline, gradient or solid menu bar; spacing; spacers; groups.
@@ -159,7 +159,7 @@ Show Bareto Shelf, Set Focus State.
 | Settings, including Shelf groups | `~/Library/Application Support/Bareto/config.json` (versioned; older files are upgraded on load, unreadable ones are set aside, never overwritten) |
 | Hotkeys, license, first-launch date | the app's UserDefaults (`dev.bareto.Bareto`) |
 | Crash and hang reports | `~/Library/Logs/Bareto/` (never sent anywhere) |
-| Menu bar spacing | a macOS-wide default; set it back to Default in Settings → Spacing before removing Bareto |
+| Menu bar spacing | a macOS-wide default; set it back to Default in Settings → Appearance → Spacing before removing Bareto |
 
 ## Verifying from the terminal
 

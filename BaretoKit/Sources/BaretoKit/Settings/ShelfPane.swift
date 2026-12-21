@@ -14,8 +14,9 @@ struct ShelfPane: View {
       VStack(alignment: .leading, spacing: 22) {
         VStack(alignment: .leading, spacing: 6) {
           KeyboardShortcuts.Recorder("Show or hide the Shelf", name: .toggleShelf)
+          KeyboardShortcuts.Recorder("Show or hide the Secondary Bar", name: .toggleSecondaryBar)
           Text(
-            "The Shelf is a small panel under the Bareto icon with all your menu bar items in groups. Click an icon there to open that item. Bareto never moves anything in the menu bar itself."
+            "The Shelf is a small panel under the Bareto icon with all your menu bar items in groups. Click an icon there to open that item. The Secondary Bar is the same list as a strip under the menu bar: ← and → move between items, Return opens one, Esc closes it. Bareto never moves anything in the menu bar itself."
           )
           .font(.callout)
           .foregroundStyle(.secondary)

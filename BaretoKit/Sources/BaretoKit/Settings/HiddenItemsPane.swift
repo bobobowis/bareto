@@ -29,7 +29,6 @@ struct HiddenItemsPane: View {
         VStack(alignment: .leading, spacing: 8) {
           Text("Showing them").font(.headline)
           KeyboardShortcuts.Recorder("Show or hide the hidden items", name: .toggleHidden)
-          Toggle("Show when the pointer rests on a cover", isOn: $model.config.curtain.revealOnHover)
           // A menu of plain buttons, not a Picker: see the Items and Groups pane.
           HStack {
             Text("Hide again")
@@ -41,7 +40,7 @@ struct HiddenItemsPane: View {
             .frame(width: 230)
           }
           Text(
-            "Clicking the ‹ marker in the menu bar also shows or hides them. Option-click it to see the always-hidden items too."
+            "Clicking the ‹ marker in the menu bar also shows or hides them. Option-click it to see the always-hidden items too. Showing them when the pointer rests on a cover is set in General."
           )
           .font(.callout)
           .foregroundStyle(.secondary)

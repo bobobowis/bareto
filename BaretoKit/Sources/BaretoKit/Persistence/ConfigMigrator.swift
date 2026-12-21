@@ -53,8 +53,20 @@ public struct ConfigMigrator: Sendable {
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
     v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13,
-    v13ToV14,
+    v13ToV14, v14ToV15,
   ]
+
+  /// Version 15 drops the spacing kept in each profile. Spacing is a system-wide default that apps
+  /// read only when they start, so it cannot follow a profile switch; Settings reads and writes the
+  /// system's value directly.
+  static let v14ToV15 = ConfigMigration(fromVersion: 14) { json in
+    guard let profiles = json["profiles"] as? [ConfigJSON] else { return }
+    json["profiles"] = profiles.map { profile -> ConfigJSON in
+      var profile = profile
+      profile.removeValue(forKey: "spacing")
+      return profile
+    }
+  }
 
   /// Version 14 drops the Command Bar and its clipboard history.
   static let v13ToV14 = ConfigMigration(fromVersion: 13) { json in
@@ -153,7 +165,6 @@ public enum ConfigMigrations {
       var profile = profile
       profile["menuBarStyle"] = profile["menuBarStyle"] ?? defaults(template.menuBarStyle)
       profile["secondaryBarStyle"] = profile["secondaryBarStyle"] ?? defaults(template.secondaryBarStyle)
-      profile["spacing"] = profile["spacing"] ?? template.spacing.rawValue
       return profile
     }
     json["profiles"] = profiles

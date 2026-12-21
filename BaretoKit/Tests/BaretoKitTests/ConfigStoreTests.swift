@@ -70,6 +70,14 @@ import Testing
     #expect(config.secondaryBar == SecondaryBarSettings())
   }
 
+  @Test func versionFourteenDropsSpacingFromProfiles() throws {
+    var json: ConfigJSON = ["schemaVersion": 14, "profiles": [["name": "Mine", "spacing": "tiny"]]]
+    ConfigMigrations.v14ToV15.apply(&json)
+    let profiles = try #require(json["profiles"] as? [ConfigJSON])
+    #expect(profiles[0]["spacing"] == nil)
+    #expect(profiles[0]["name"] as? String == "Mine")
+  }
+
   @Test func versionThirteenDropsTheCommandBar() {
     var json: ConfigJSON = [
       "schemaVersion": 13, "commandBar": ["clipboardHistoryEnabled": true, "clipboardLimit": 50],
@@ -97,7 +105,7 @@ import Testing
     json.removeValue(forKey: "spacers")
     json.removeValue(forKey: "groups")
     var profiles = try #require(json["profiles"] as? [ConfigJSON])
-    for key in ["menuBarStyle", "secondaryBarStyle", "spacing"] { profiles[0].removeValue(forKey: key) }
+    for key in ["menuBarStyle", "secondaryBarStyle"] { profiles[0].removeValue(forKey: key) }
     profiles[0]["name"] = "Mine"
     json["profiles"] = profiles
     let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
@@ -105,7 +113,6 @@ import Testing
     #expect(config.profiles[0].name == "Mine")
     #expect(config.profiles[0].menuBarStyle.kind == .none)
     #expect(config.profiles[0].secondaryBarStyle.kind == .glass)
-    #expect(config.profiles[0].spacing == .standard)
     #expect(config.spacers.isEmpty)
     #expect(config.groups.isEmpty)
   }
@@ -193,7 +200,6 @@ import Testing
         actions: [.profile(AppConfig.defaultProfileID)])
     ]
     config.activeProfile.menuBarStyle = BarStyle(kind: .gradient, borderWidth: 1, cornerRadius: 9, inset: true)
-    config.activeProfile.spacing = .tiny
     config.spacers = [SpacerItem(width: 24, label: "🔥", symbol: "bolt")]
     config.groups = [ItemGroup(name: "Cloud", members: [item])]
     config.widgets = [Widget(builtin: .cpu), Widget(name: "S", source: .script(command: "true"), template: "{output}")]

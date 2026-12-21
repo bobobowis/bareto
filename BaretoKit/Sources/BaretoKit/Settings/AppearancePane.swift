@@ -31,7 +31,14 @@ struct AppearancePane: View {
         if model.config.profiles[profileIndex].secondaryBarStyle.kind != .glass {
           StyleControls(style: $model.config.profiles[profileIndex].secondaryBarStyle, showsInset: false)
         }
+        Picker("Position", selection: $model.config.secondaryBar.placement) {
+          Text("Under the Bareto icon").tag(SecondaryBarPlacement.underIcon)
+          Text("Left").tag(SecondaryBarPlacement.left)
+          Text("Centered").tag(SecondaryBarPlacement.center)
+          Text("Right").tag(SecondaryBarPlacement.right)
+        }
       }
+      SpacingSection()
       Section("Spacers") {
         ForEach($model.config.spacers) { $spacer in
           HStack {
@@ -53,14 +60,18 @@ struct AppearancePane: View {
           .font(.callout)
           .foregroundStyle(.secondary)
       }
-      Section("Groups") {
+      Section("Group icons") {
         ForEach($model.config.groups) { $group in
           GroupRow(group: $group) { model.config.groups.removeAll { $0.id == group.id } }
         }
-        Button("Add Group") { model.config.groups.append(ItemGroup(name: "Group \(model.config.groups.count + 1)")) }
-        Text("A group is one icon in the menu bar that opens a strip with its items.")
-          .font(.callout)
-          .foregroundStyle(.secondary)
+        Button("Add Group Icon") {
+          model.config.groups.append(ItemGroup(name: "Group \(model.config.groups.count + 1)"))
+        }
+        Text(
+          "A group icon is one icon in the menu bar that opens a strip with the items you pick. Not the same as the Shelf's groups in Items and Groups."
+        )
+        .font(.callout)
+        .foregroundStyle(.secondary)
       }
     }
     .formStyle(.grouped)
@@ -190,53 +201,46 @@ struct StyleControls: View {
   }
 }
 
-struct SpacingPane: View {
-  @EnvironmentObject private var model: AppModel
+/// Spacing is a system-wide default, not part of a profile: apps read it only when they start.
+private struct SpacingSection: View {
   @State private var systemPreset: SpacingPreset?
   @State private var changed = false
 
   private let controller = SpacingController(defaults: SystemHostDefaults())
 
-  private var profileIndex: Int {
-    model.config.profiles.firstIndex { $0.id == model.config.activeProfileID } ?? 0
-  }
-
   var body: some View {
-    Form {
-      Section {
-        Picker(
-          "Space between menu bar items",
-          selection: Binding(
-            get: { model.config.profiles[profileIndex].spacing },
-            set: { preset in
-              model.config.profiles[profileIndex].spacing = preset
-              changed = controller.apply(preset) || changed
-              systemPreset = controller.current
-            }
-          )
-        ) {
-          ForEach(SpacingPreset.allCases, id: \.self) { preset in
-            Text("\(preset.title) — \(preset.hint)").tag(preset)
+    Section("Spacing") {
+      Picker(
+        "Space between menu bar items",
+        selection: Binding(
+          get: { systemPreset },
+          set: { preset in
+            guard let preset else { return }
+            changed = controller.apply(preset) || changed
+            systemPreset = controller.current
           }
-        }
-        .pickerStyle(.radioGroup)
-      }
-      Section {
-        LabeledContent("The system is set to", value: systemPreset?.title ?? "A custom value from another tool")
-        if changed {
-          Label(
-            "Apps pick up the new spacing when they next start. Log out and back in to apply it everywhere.",
-            systemImage: "arrow.clockwise.circle"
-          )
-        }
-        Text(
-          "Spacing is a system-wide setting stored outside Bareto. Choose Default to give it back to macOS before removing Bareto."
         )
-        .font(.callout)
-        .foregroundStyle(.secondary)
+      ) {
+        ForEach(SpacingPreset.allCases, id: \.self) { preset in
+          Text("\(preset.title) — \(preset.hint)").tag(SpacingPreset?.some(preset))
+        }
+        if systemPreset == nil {
+          Text("A custom value from another tool").tag(SpacingPreset?.none)
+        }
       }
+      .pickerStyle(.radioGroup)
+      if changed {
+        Label(
+          "Apps pick up the new spacing when they next start. Log out and back in to apply it everywhere.",
+          systemImage: "arrow.clockwise.circle"
+        )
+      }
+      Text(
+        "Spacing is a system-wide setting stored outside Bareto, the same for every profile. Choose Default to give it back to macOS before removing Bareto."
+      )
+      .font(.callout)
+      .foregroundStyle(.secondary)
     }
-    .formStyle(.grouped)
     .onAppear { systemPreset = controller.current }
   }
 }

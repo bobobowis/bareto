@@ -17,7 +17,7 @@ public enum Permission: String, CaseIterable, Codable, Sendable, Identifiable {
   public var rationale: String {
     switch self {
     case .accessibility:
-      "Needed to find, move and click menu bar items. Bareto cannot manage the menu bar without it."
+      "Needed to find menu bar items and open them. Bareto cannot manage the menu bar without it."
     case .screenRecording:
       "Optional. Shows live images of menu bar items. Without it, Bareto shows each app's icon instead."
     }

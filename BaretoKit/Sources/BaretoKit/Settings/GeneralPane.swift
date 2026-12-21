@@ -21,6 +21,14 @@ struct GeneralPane: View {
           .font(.callout)
           .foregroundStyle(.secondary)
       }
+      Section("When the pointer rests in the menu bar") {
+        Toggle("Open the Secondary Bar", isOn: $model.config.secondaryBar.showOnHover)
+        Toggle("Show the hidden items, when it rests on a cover", isOn: $model.config.curtain.revealOnHover)
+          .disabled(!model.config.curtain.enabled)
+        Text("Leave both off for things to open only when you click or press a hotkey.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+      }
       Section("Permissions") {
         ForEach(Permission.allCases) { permission in
           PermissionRow(permission: permission)
