@@ -5,7 +5,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case shelf
   case hidden
   case secondaryBar
-  case commandBar
   case appearance
   case spacing
   case profiles
@@ -22,7 +21,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .shelf: "Items and Groups"
     case .hidden: "Hidden Items"
     case .secondaryBar: "Secondary Bar"
-    case .commandBar: "Command Bar"
     case .appearance: "Appearance"
     case .spacing: "Spacing"
     case .profiles: "Profiles"
@@ -39,7 +37,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .shelf: "square.grid.3x2"
     case .hidden: "eye.slash"
     case .secondaryBar: "rectangle.bottomthird.inset.filled"
-    case .commandBar: "command"
     case .appearance: "paintbrush"
     case .spacing: "arrow.left.and.right"
     case .profiles: "square.stack.3d.up"
@@ -105,7 +102,6 @@ struct SettingsView: View {
     case .shelf: ShelfPane()
     case .hidden: HiddenItemsPane()
     case .secondaryBar: SecondaryBarPane()
-    case .commandBar: CommandBarPane()
     case .appearance: AppearancePane()
     case .spacing: SpacingPane()
     case .profiles: ProfilesPane()

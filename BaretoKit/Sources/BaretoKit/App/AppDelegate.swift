@@ -26,12 +26,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     verifier: LicenseVerifier(publicKeyBase64: Bundle.main.infoDictionary?["BaretoLicensePublicKey"] as? String),
     store: DefaultsLicenseStore()
   )
-  private var clipboard: ClipboardHistory!
   private let focusSource = FocusFactSource()
   private var factsMonitor: FactsMonitor!
   private var automation: AutomationCoordinator!
-  private var commandBarModel: CommandBarModel!
-  private var commandBar: CommandBarController!
   private let hotkeys = HotkeyCenter()
   private var statusItem: AppStatusItemController!
   private var settingsWindow: SettingsWindowController!
@@ -104,23 +101,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       self.secondaryBar.show()
     }
 
-    clipboard = ClipboardHistory(pasteboard: SystemPasteboard(), limit: model.config.commandBar.clipboardLimit)
-    commandBarModel = CommandBarModel(
-      store: store,
-      accessibility: environment.accessibility,
-      clipboard: clipboard,
-      profiles: { [model] in model!.config.profiles },
-      clipboardEnabled: { [model] in model!.config.commandBar.clipboardHistoryEnabled },
-      handlers: .init(
-        activateItem: { [activator] id in activator!.activate(id) },
-        switchProfile: { [weak self] id in self?.switchProfile(id) },
-        perform: { [weak self] action in self?.perform(action) },
-        paste: { KeyEvents.pasteIntoFrontmostApp() },
-        dismiss: {}
-      )
-    )
-    commandBar = CommandBarController(model: commandBarModel)
-
     factsMonitor = FactsMonitor.live(focus: focusSource)
     automation = AutomationCoordinator(model: model, facts: factsMonitor)
 
@@ -150,7 +130,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     hotkeys.register(.toggleShelf) { [weak self] in self?.shelf.toggle() }
     hotkeys.register(.toggleSecondaryBar) { [weak self] in self?.toggleSecondaryBar() }
     hotkeys.register(.toggleHidden) { [weak self] in self?.curtain.toggle() }
-    hotkeys.register(.toggleCommandBar) { [weak self] in self?.showCommandBar() }
     hotkeys.onItemHotkey = { [weak self] id in
       self?.activator.activate(id)
     }
@@ -161,13 +140,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
 
   private func makeWindows() {
     settingsWindow = SettingsWindowController {
-      [model, store, images, clipboard, hotkeys, automation, updates, license] view in
+      [model, store, images, hotkeys, automation, updates, license] view in
       AnyView(
         view
           .environmentObject(model!)
           .environmentObject(store!)
           .environmentObject(images!)
-          .environmentObject(clipboard!)
           .environmentObject(hotkeys)
           .environmentObject(automation!)
           .environmentObject(updates)
@@ -182,19 +160,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       .map(\.secondaryBar)
       .removeDuplicates()
       .sink { [weak self] settings in self?.pointerHover.update(settings) }
-      .store(in: &subscriptions)
-    model.$config
-      .map(\.commandBar)
-      .removeDuplicates()
-      .sink { [weak self] settings in
-        guard let clipboard = self?.clipboard else { return }
-        clipboard.setLimit(settings.clipboardLimit)
-        if settings.clipboardHistoryEnabled {
-          clipboard.start()
-        } else {
-          clipboard.stop(clearing: true)
-        }
-      }
       .store(in: &subscriptions)
     // The profile a trigger or a display pairing calls for wins over the selected one.
     model.$config
@@ -274,23 +239,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     groupStrip.toggle()
   }
 
-  private func showCommandBar() {
-    store.refresh()
-    commandBar.toggle()
-  }
-
   private func switchProfile(_ id: UUID) {
     guard model.config.profiles.contains(where: { $0.id == id }) else { return }
     model.config.activeProfileID = id
     automation.scheduleEvaluation()
-  }
-
-  private func perform(_ action: CommandBarAction) {
-    switch action {
-    case .toggleShelf: shelf.toggle()
-    case .toggleSecondaryBar: toggleSecondaryBar()
-    case .openSettings: settingsWindow.show()
-    }
   }
 
   private func toggleSecondaryBar() {
@@ -318,7 +270,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
     case .toggleShelf: shelf.toggle()
     case .toggleSecondaryBar: toggleSecondaryBar()
     case .toggleHidden: curtain.toggle()
-    case .showCommandBar: showCommandBar()
     case .setFocus(let on): focusSource.set(on)
     case .openSettings(let pane):
       settingsWindow.show(pane: pane.flatMap(SettingsPane.init(rawValue:)))
@@ -382,7 +333,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       }
     case "snapshot":
       Diagnostics.writeWindowSnapshots()
-    case "capture", "axpress", "search", "record", "backdrop":
+    case "capture", "axpress", "record", "backdrop":
       #if DEBUG
         handleMeasurementLink(url, query: query)
       #else
@@ -441,18 +392,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
         // bareto://record?n=<frames>: captures the top strip of every display n times in a row.
         let count = query.first(where: { $0.name == "n" })?.value.flatMap(Int.init) ?? 20
         Task { await Diagnostics.writeBarSequence(frames: count) }
-      case "search":
-        // bareto://search?q=<text>&drill=1 writes what the Command Bar would list to search.json.
-        store.refresh()
-        commandBarModel.reset()
-        commandBarModel.query = query.first(where: { $0.name == "q" })?.value ?? ""
-        let drill = query.contains { $0.name == "drill" }
-        Task {
-          if drill { await commandBarModel.drillIntoSelected() }
-          let lines = commandBarModel.results.map { "\($0.section.rawValue): \($0.title)" }
-          let file = Diagnostics.outputURL.deletingLastPathComponent().appendingPathComponent("search.json")
-          try? JSONEncoder().encode(lines).write(to: file, options: .atomic)
-        }
       default: break
       }
     }
@@ -479,10 +418,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       secondaryBarVisible: secondaryBar.isVisible,
       secondaryBarFrame: secondaryBar.frame.map { [$0.minX, $0.minY, $0.width, $0.height] },
       secondaryBarItems: secondaryBarModel.items.map(\.id.description),
-      commandBarVisible: commandBar.isVisible,
-      commandBarResults: commandBarModel.results.count,
-      clipboardRunning: clipboard.isRunning,
-      clipboardEntries: clipboard.entries.count,
       activeTriggers: automation.activeTriggers.compactMap { id in
         model.config.triggers.first { $0.id == id }?.name
       },

@@ -53,7 +53,13 @@ public struct ConfigMigrator: Sendable {
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
     v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13,
+    v13ToV14,
   ]
+
+  /// Version 14 drops the Command Bar and its clipboard history.
+  static let v13ToV14 = ConfigMigration(fromVersion: 13) { json in
+    json.removeValue(forKey: "commandBar")
+  }
 
   /// Version 13 drops the Secondary Bar's on/off switch: the bar opens only from what is set to
   /// open it. A bar that was off gets nothing set to open it, so it stays closed.
@@ -161,10 +167,9 @@ public enum ConfigMigrations {
     json["profilePairings"] = json["profilePairings"] ?? [Any]()
   }
 
-  /// Version 3 adds the Secondary Bar and Command Bar settings.
+  /// Version 3 adds the Secondary Bar settings (and Command Bar settings, dropped in version 14).
   static let v2ToV3 = ConfigMigration(fromVersion: 2) { json in
     json["secondaryBar"] = json["secondaryBar"] ?? defaults(SecondaryBarSettings())
-    json["commandBar"] = json["commandBar"] ?? defaults(CommandBarSettings())
   }
 
   /// The JSON form of a settings value, for migrations that add a whole new section.

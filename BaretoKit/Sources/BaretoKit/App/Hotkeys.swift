@@ -5,7 +5,6 @@ extension KeyboardShortcuts.Name {
   static let toggleShelf = Self("toggleShelf")
   static let toggleSecondaryBar = Self("toggleSecondaryBar")
   static let toggleHidden = Self("toggleHidden")
-  static let toggleCommandBar = Self("toggleCommandBar")
 
   static let profilePrefix = "profile."
 

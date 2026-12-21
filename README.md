@@ -50,7 +50,7 @@ Bareto asks for these in its welcome window and under Settings → General.
 | Permission | Why | Without it |
 |---|---|---|
 | **Accessibility** (required) | Finding and opening other apps' menu bar items | Bareto can style the bar and run widgets, but cannot see or open items |
-| **Screen Recording** (optional) | Live pictures of items in the Secondary Bar and the Command Bar; the cover over hidden items copies the bar's background | Each item is shown with its app's icon; the cover is a blur |
+| **Screen Recording** (optional) | Live pictures of items in the Shelf and the Secondary Bar; the cover over hidden items copies the bar's background | Each item is shown with its app's icon; the cover is a blur |
 | Location (asked on first use) | Reading the Wi-Fi network name for Wi-Fi triggers; location triggers | Those conditions never hold |
 | Calendar (asked on first use) | The "next event" widget | The widget shows a dash |
 | Automation (asked by macOS) | Other apps scripting Bareto through AppleScript | AppleScript commands are refused |
@@ -112,11 +112,9 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
   adds to the bar (or use the hotkey, or rest the pointer on a cover) to show them; they are covered
   again after a while. Always-hidden ones stay covered even then; Option-click `‹` shows everything.
   Where an item sits never hides it. Hidden items stay in the Shelf and the Secondary Bar.
-- **Secondary Bar:** Settings → Secondary Bar. The same items in the same groups, as a strip under
-  the menu bar; ←/→ and Return work in it. It can open from a hotkey, when the pointer rests in the
-  menu bar, or from the Bareto icon when the icon is not set to open the Shelf.
-- **Command Bar:** search every item, the entries inside an item's menu (Tab), profiles, actions and
-  clipboard history.
+- **Secondary Bar:** the same items in the same groups, as a strip under the menu bar; ←/→ and
+  Return work in it. It opens from its hotkey, when the pointer rests in the menu bar, or from the
+  Bareto icon (Settings → General → "Clicking the Bareto icon opens").
 - **Profiles and triggers:** a profile is a look (bar style, Secondary Bar style, spacing). Pair one
   with a display setup, or let conditions such as battery, Wi-Fi, microphone or time of day switch
   profile for you.
@@ -139,7 +137,7 @@ Links (`open "bareto://…"`):
 bareto://profile/Focus              bareto://item/open?name=Dropbox
 bareto://shelf                      bareto://focus?on=1
 bareto://secondary-bar              bareto://settings?pane=shelf
-bareto://command-bar                bareto://hidden
+bareto://hidden
 ```
 
 AppleScript:
@@ -161,7 +159,6 @@ Show Bareto Shelf, Set Focus State.
 | Settings, including Shelf groups | `~/Library/Application Support/Bareto/config.json` (versioned; older files are upgraded on load, unreadable ones are set aside, never overwritten) |
 | Hotkeys, license, first-launch date | the app's UserDefaults (`dev.bareto.Bareto`) |
 | Crash and hang reports | `~/Library/Logs/Bareto/` (never sent anywhere) |
-| Clipboard history | memory only; erased when Bareto quits |
 | Menu bar spacing | a macOS-wide default; set it back to Default in Settings → Spacing before removing Bareto |
 
 ## Verifying from the terminal
@@ -190,7 +187,6 @@ BaretoKit/           Swift package with all code and tests
     Shelf/           the dropdown with groups, and opening items from it
     Curtain/         the cover over hidden items and its markers
     SecondaryBar/    the floating strip
-    CommandBar/      search, clipboard history
     Automation/      conditions, trigger engine, live system monitors
     Profiles/        profiles
     Styling/         styles, overlay windows, spacing

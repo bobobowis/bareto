@@ -427,10 +427,21 @@ fresh process. This is an addition to the spec, not a replacement for visual che
 Screen Recording has no change notification. The onboarding and General panes poll once a second while
 visible and stop when closed. Accessibility changes also arrive through the
 `com.apple.accessibility.api` distributed notification. Nothing polls while the app idles, which keeps
-the "no polling loops" rule (the clipboard poll remains the only standing exception).
+the "no polling loops" rule. The clipboard poll was the one standing exception until the Command Bar
+went (D29).
 
 ## D28. No pills style
 
 Removed at the owner's request on 2026-11-24. It was the only style that needed the items' frames,
 so the overlay no longer follows the bar's items. Config schema **12** turns a saved `pills` style
 into `glass`.
+
+## D29. No Command Bar, no Secondary Bar switch (changes SPEC §2.3, M4)
+
+Removed at the owner's request on 2026-12-21. The Command Bar went with its clipboard history (the
+only polling loop), its synthesized ⌘V paste, the `bareto://command-bar` link and its hotkey; the
+menu-contents reader it shared with the Shelf moved to `MenuBar/`. Config schema **14** drops the
+`commandBar` section. The Secondary Bar lost its on/off switch: it opens only from what is set to
+open it, and what a click on the Bareto icon opens (Shelf, Secondary Bar or the menu) is one picker
+in General. Schema **13** drops `secondaryBar.enabled`, clearing the bar's hover and icon openers
+where it was off so it stays closed.

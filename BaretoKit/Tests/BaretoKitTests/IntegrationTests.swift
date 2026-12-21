@@ -29,7 +29,7 @@ import Testing
     #expect(parse("bareto://reveal") == nil)
     #expect(parse("bareto://hide") == nil)
     #expect(parse("bareto://secondary-bar") == .toggleSecondaryBar)
-    #expect(parse("bareto://command-bar") == .showCommandBar)
+    #expect(parse("bareto://command-bar") == nil)
   }
 
   @Test func focusAndSettingsLinks() {
@@ -51,7 +51,7 @@ import Testing
     let commands: [BaretoCommand] = [
       .openItem("Dropbox"), .openItem("a&b=c"), .openItem("Über"),
       .switchProfile("On the Go"), .toggleShelf, .toggleSecondaryBar,
-      .showCommandBar, .setFocus(true), .setFocus(false), .openSettings(pane: nil), .openSettings(pane: "triggers"),
+      .setFocus(true), .setFocus(false), .openSettings(pane: nil), .openSettings(pane: "triggers"),
     ]
     for command in commands {
       let url = try #require(CommandURL.url(for: command))

@@ -22,18 +22,8 @@ public struct SecondaryBarSettings: Codable, Equatable, Sendable {
   }
 }
 
-public struct CommandBarSettings: Codable, Equatable, Sendable {
-  public var clipboardHistoryEnabled: Bool
-  public var clipboardLimit: Int
-
-  public init(clipboardHistoryEnabled: Bool = false, clipboardLimit: Int = 100) {
-    self.clipboardHistoryEnabled = clipboardHistoryEnabled
-    self.clipboardLimit = clipboardLimit
-  }
-}
-
 public struct AppConfig: Codable, Equatable, Sendable {
-  public static let currentSchemaVersion = 13
+  public static let currentSchemaVersion = 14
   /// The profile every install starts with. A fixed ID keeps default configs comparable.
   public static let defaultProfileID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
 
@@ -42,7 +32,6 @@ public struct AppConfig: Codable, Equatable, Sendable {
   public var profiles: [Profile]
   public var activeProfileID: UUID
   public var secondaryBar: SecondaryBarSettings
-  public var commandBar: CommandBarSettings
   public var triggers: [Trigger]
   public var profilePairings: [ProfilePairing]
   public var spacers: [SpacerItem]
@@ -57,7 +46,6 @@ public struct AppConfig: Codable, Equatable, Sendable {
     profiles: [Profile] = [Profile(id: AppConfig.defaultProfileID, name: "Default")],
     activeProfileID: UUID = AppConfig.defaultProfileID,
     secondaryBar: SecondaryBarSettings = SecondaryBarSettings(),
-    commandBar: CommandBarSettings = CommandBarSettings(),
     triggers: [Trigger] = [],
     profilePairings: [ProfilePairing] = [],
     spacers: [SpacerItem] = [],
@@ -71,7 +59,6 @@ public struct AppConfig: Codable, Equatable, Sendable {
     self.profiles = profiles
     self.activeProfileID = activeProfileID
     self.secondaryBar = secondaryBar
-    self.commandBar = commandBar
     self.triggers = triggers
     self.profilePairings = profilePairings
     self.spacers = spacers

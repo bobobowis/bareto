@@ -66,7 +66,7 @@ public final class FakeScreenRegionCapture: ScreenRegionCapturing {
   }
 }
 
-/// Supplies the picture shown for an item in Settings, the Secondary Bar and the Command Bar.
+/// Supplies the picture shown for an item in Settings, the Shelf and the Secondary Bar.
 @MainActor
 public final class ItemImageProvider: ObservableObject {
   @Published public private(set) var images: [MenuItemID: ItemImage] = [:]

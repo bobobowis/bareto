@@ -7,7 +7,6 @@ public enum BaretoCommand: Equatable, Sendable {
   case toggleShelf
   case toggleSecondaryBar
   case toggleHidden
-  case showCommandBar
   case setFocus(Bool)
   case openSettings(pane: String?)
 }
@@ -56,7 +55,6 @@ public enum CommandURL {
     case "shelf": return .toggleShelf
     case "secondary-bar": return .toggleSecondaryBar
     case "hidden": return .toggleHidden
-    case "command-bar": return .showCommandBar
     case "focus":
       guard let raw = value("on")?.lowercased() else { return nil }
       return .setFocus(["1", "true", "yes", "on"].contains(raw))
@@ -82,7 +80,6 @@ public enum CommandURL {
     case .toggleShelf: components.host = "shelf"
     case .toggleSecondaryBar: components.host = "secondary-bar"
     case .toggleHidden: components.host = "hidden"
-    case .showCommandBar: components.host = "command-bar"
     case .setFocus(let on):
       components.host = "focus"
       components.queryItems = [URLQueryItem(name: "on", value: on ? "1" : "0")]

@@ -7,7 +7,7 @@ public enum ActivationOutcome: Equatable, Sendable {
   case failed
 }
 
-/// Opens a menu bar item on the user's behalf: from the Command Bar, a per-item hotkey or a
+/// Opens a menu bar item on the user's behalf: from the Shelf, a per-item hotkey or a
 /// command. It presses the item through accessibility and never touches the pointer.
 @MainActor
 public final class ItemActivator {

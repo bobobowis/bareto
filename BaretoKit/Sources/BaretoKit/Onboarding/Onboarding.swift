@@ -112,7 +112,6 @@ struct OnboardingView: View {
         .foregroundStyle(.secondary)
       Form {
         KeyboardShortcuts.Recorder("Show or hide the Shelf", name: .toggleShelf)
-        KeyboardShortcuts.Recorder("Open the Command Bar", name: .toggleCommandBar)
         KeyboardShortcuts.Recorder("Show or hide the Secondary Bar", name: .toggleSecondaryBar)
       }
       .formStyle(.grouped)

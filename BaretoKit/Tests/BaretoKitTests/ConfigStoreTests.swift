@@ -60,7 +60,7 @@ import Testing
     #expect(config.activeProfileID == AppConfig.defaultProfileID)
   }
 
-  @Test func versionTwoGainsSecondaryBarAndCommandBarSettings() throws {
+  @Test func versionTwoGainsSecondaryBarSettings() throws {
     var json = try #require(
       JSONSerialization.jsonObject(with: FileConfigStore.encode(AppConfig())) as? ConfigJSON)
     json["schemaVersion"] = 2
@@ -68,7 +68,14 @@ import Testing
     let config = try FileConfigStore.decode(JSONSerialization.data(withJSONObject: json))
     #expect(config.schemaVersion == AppConfig.currentSchemaVersion)
     #expect(config.secondaryBar == SecondaryBarSettings())
-    #expect(config.commandBar == CommandBarSettings())
+  }
+
+  @Test func versionThirteenDropsTheCommandBar() {
+    var json: ConfigJSON = [
+      "schemaVersion": 13, "commandBar": ["clipboardHistoryEnabled": true, "clipboardLimit": 50],
+    ]
+    ConfigMigrations.v13ToV14.apply(&json)
+    #expect(json["commandBar"] == nil)
   }
 
   @Test func versionThreeGainsTriggersAndPairings() throws {

@@ -7,7 +7,6 @@ struct IntegrationsPane: View {
     ("Open an item's menu", .openItem("Dropbox")),
     ("Open the Shelf", .toggleShelf),
     ("Open the Secondary Bar", .toggleSecondaryBar),
-    ("Open the Command Bar", .showCommandBar),
     ("Report that a Focus turned on", .setFocus(true)),
   ]
 
