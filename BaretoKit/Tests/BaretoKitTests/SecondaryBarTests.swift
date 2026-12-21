@@ -84,18 +84,28 @@ import Testing
     }
   }
 
-  @Test func choosingTheSecondaryBarTurnsItOn() {
+  @Test func choosingTheSecondaryBarTakesTheClickFromTheShelf() {
     var config = AppConfig()
-    config.secondaryBar.enabled = false
     config.iconClickAction = .secondaryBar
-    #expect(config.secondaryBar.enabled)
+    #expect(config.secondaryBar.showOnIconClick)
     #expect(!config.shelf.openOnIconClick)
+  }
+
+  @Test func versionTwelveKeepsAnOffBarClosed() throws {
+    var json: ConfigJSON = [
+      "schemaVersion": 12,
+      "secondaryBar": ["enabled": false, "showOnHover": true, "showOnIconClick": true],
+    ]
+    ConfigMigrations.v12ToV13.apply(&json)
+    let bar = try #require(json["secondaryBar"] as? ConfigJSON)
+    #expect(bar["enabled"] == nil)
+    #expect(bar["showOnHover"] as? Bool == false)
+    #expect(bar["showOnIconClick"] as? Bool == false)
   }
 
   @Test func theShelfWinsOverAnOlderSecondaryBarFlag() {
     var config = AppConfig()
     config.shelf.openOnIconClick = true
-    config.secondaryBar.enabled = true
     config.secondaryBar.showOnIconClick = true
     #expect(config.iconClickAction == .shelf)
   }

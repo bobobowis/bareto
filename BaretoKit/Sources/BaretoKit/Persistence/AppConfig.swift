@@ -1,7 +1,6 @@
 import Foundation
 
 public struct SecondaryBarSettings: Codable, Equatable, Sendable {
-  public var enabled: Bool
   public var placement: SecondaryBarPlacement
   /// Pausing the pointer in the menu bar opens the Secondary Bar.
   public var showOnHover: Bool
@@ -11,13 +10,11 @@ public struct SecondaryBarSettings: Codable, Equatable, Sendable {
   public var showOnIconClick: Bool
 
   public init(
-    enabled: Bool = true,
     placement: SecondaryBarPlacement = .underIcon,
     showOnHover: Bool = false,
     hoverDelay: Double = 0.25,
     showOnIconClick: Bool = false
   ) {
-    self.enabled = enabled
     self.placement = placement
     self.showOnHover = showOnHover
     self.hoverDelay = hoverDelay
@@ -36,7 +33,7 @@ public struct CommandBarSettings: Codable, Equatable, Sendable {
 }
 
 public struct AppConfig: Codable, Equatable, Sendable {
-  public static let currentSchemaVersion = 12
+  public static let currentSchemaVersion = 13
   /// The profile every install starts with. A fixed ID keeps default configs comparable.
   public static let defaultProfileID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
 
@@ -107,18 +104,17 @@ public enum IconClickAction: String, CaseIterable, Sendable {
 }
 
 extension AppConfig {
-  /// One choice over the flags that decide it: the Shelf wins, then the Secondary Bar if it is on
-  /// and set to open from the icon, else the icon shows its menu.
+  /// One choice over the flags that decide it: the Shelf wins, then the Secondary Bar, else the
+  /// icon shows its menu.
   public var iconClickAction: IconClickAction {
     get {
       if shelf.openOnIconClick { return .shelf }
-      if secondaryBar.enabled, secondaryBar.showOnIconClick { return .secondaryBar }
+      if secondaryBar.showOnIconClick { return .secondaryBar }
       return .menu
     }
     set {
       shelf.openOnIconClick = newValue == .shelf
       secondaryBar.showOnIconClick = newValue == .secondaryBar
-      if newValue == .secondaryBar { secondaryBar.enabled = true }
     }
   }
 }

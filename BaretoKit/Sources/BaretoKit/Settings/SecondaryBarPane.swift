@@ -7,7 +7,6 @@ struct SecondaryBarPane: View {
   var body: some View {
     Form {
       Section {
-        Toggle("Enable the Secondary Bar", isOn: $model.config.secondaryBar.enabled)
         Text("A floating strip under the menu bar with all your menu bar items, in the same groups as the Shelf.")
           .font(.callout)
           .foregroundStyle(.secondary)
@@ -19,7 +18,6 @@ struct SecondaryBarPane: View {
           .font(.callout)
           .foregroundStyle(.secondary)
       }
-      .disabled(!model.config.secondaryBar.enabled)
       Section("Position") {
         Picker("Position", selection: $model.config.secondaryBar.placement) {
           Text("Under the Bareto icon").tag(SecondaryBarPlacement.underIcon)
@@ -28,7 +26,6 @@ struct SecondaryBarPane: View {
           Text("Right").tag(SecondaryBarPlacement.right)
         }
       }
-      .disabled(!model.config.secondaryBar.enabled)
       Section("Keyboard") {
         Text("← and → move between items, Return opens the selected item, Esc closes the bar.")
           .font(.callout)

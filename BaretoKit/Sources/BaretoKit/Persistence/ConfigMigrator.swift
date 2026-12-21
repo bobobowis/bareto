@@ -52,8 +52,20 @@ public struct ConfigMigrator: Sendable {
 
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
-    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12,
+    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12, v12ToV13,
   ]
+
+  /// Version 13 drops the Secondary Bar's on/off switch: the bar opens only from what is set to
+  /// open it. A bar that was off gets nothing set to open it, so it stays closed.
+  static let v12ToV13 = ConfigMigration(fromVersion: 12) { json in
+    guard var bar = json["secondaryBar"] as? ConfigJSON else { return }
+    if bar["enabled"] as? Bool == false {
+      bar["showOnHover"] = false
+      bar["showOnIconClick"] = false
+    }
+    bar.removeValue(forKey: "enabled")
+    json["secondaryBar"] = bar
+  }
 
   /// Version 12 drops the pills style. Profiles that used it get glass.
   static let v11ToV12 = ConfigMigration(fromVersion: 11) { json in

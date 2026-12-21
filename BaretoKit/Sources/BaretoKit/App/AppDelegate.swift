@@ -253,10 +253,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
 
   /// A plain click on the icon. False when Settings has it open nothing, so the menu shows.
   private func iconClicked() -> Bool {
-    let settings = model.config.secondaryBar
     if model.config.shelf.openOnIconClick {
       shelf.toggle()
-    } else if settings.enabled, settings.showOnIconClick {
+    } else if model.config.secondaryBar.showOnIconClick {
       secondaryBar.toggle()
     } else {
       return false
@@ -295,7 +294,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
   }
 
   private func toggleSecondaryBar() {
-    guard model.config.secondaryBar.enabled else { return }
     secondaryBar.toggle()
   }
 

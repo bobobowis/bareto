@@ -20,7 +20,7 @@ final class PointerHoverController {
 
   func update(_ settings: SecondaryBarSettings) {
     tracker.hoverDelay = settings.hoverDelay
-    let wanted = settings.enabled && settings.showOnHover
+    let wanted = settings.showOnHover
     guard wanted != isWatching else { return }
     isWatching = wanted
     monitors.forEach(NSEvent.removeMonitor)
