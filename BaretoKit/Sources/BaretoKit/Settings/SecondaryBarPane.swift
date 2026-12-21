@@ -14,15 +14,10 @@ struct SecondaryBarPane: View {
       }
       Section("Opening it") {
         KeyboardShortcuts.Recorder("Show or hide the Secondary Bar", name: .toggleSecondaryBar)
-        Toggle("Open when I click the Bareto icon", isOn: $model.config.secondaryBar.showOnIconClick)
         Toggle("Open when the pointer rests in the menu bar", isOn: $model.config.secondaryBar.showOnHover)
-        if model.config.shelf.openOnIconClick, model.config.secondaryBar.showOnIconClick {
-          Text(
-            "The icon opens the Shelf at the moment. Turn that off in Items and Groups for the icon to open this bar."
-          )
+        Text("What clicking the Bareto icon opens is chosen in General.")
           .font(.callout)
           .foregroundStyle(.secondary)
-        }
       }
       .disabled(!model.config.secondaryBar.enabled)
       Section("Position") {

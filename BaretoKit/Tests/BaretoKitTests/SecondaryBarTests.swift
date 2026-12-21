@@ -74,3 +74,29 @@ import Testing
     #expect(model.selectedItem?.id == id("b"))
   }
 }
+
+@Suite struct IconClickActionTests {
+  @Test func eachChoiceReadsBackAsItself() {
+    var config = AppConfig()
+    for action in IconClickAction.allCases {
+      config.iconClickAction = action
+      #expect(config.iconClickAction == action)
+    }
+  }
+
+  @Test func choosingTheSecondaryBarTurnsItOn() {
+    var config = AppConfig()
+    config.secondaryBar.enabled = false
+    config.iconClickAction = .secondaryBar
+    #expect(config.secondaryBar.enabled)
+    #expect(!config.shelf.openOnIconClick)
+  }
+
+  @Test func theShelfWinsOverAnOlderSecondaryBarFlag() {
+    var config = AppConfig()
+    config.shelf.openOnIconClick = true
+    config.secondaryBar.enabled = true
+    config.secondaryBar.showOnIconClick = true
+    #expect(config.iconClickAction == .shelf)
+  }
+}

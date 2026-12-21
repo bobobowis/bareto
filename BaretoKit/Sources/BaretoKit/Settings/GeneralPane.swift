@@ -11,6 +11,16 @@ struct GeneralPane: View {
           isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) })
         )
       }
+      Section("Bareto icon") {
+        Picker("Clicking the Bareto icon opens", selection: $model.config.iconClickAction) {
+          Text("Shelf").tag(IconClickAction.shelf)
+          Text("Secondary Bar").tag(IconClickAction.secondaryBar)
+          Text("Menu").tag(IconClickAction.menu)
+        }
+        Text("The menu is always one right-click away.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+      }
       Section("Permissions") {
         ForEach(Permission.allCases) { permission in
           PermissionRow(permission: permission)

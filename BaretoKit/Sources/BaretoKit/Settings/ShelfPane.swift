@@ -13,7 +13,6 @@ struct ShelfPane: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
         VStack(alignment: .leading, spacing: 6) {
-          Toggle("Clicking the Bareto icon opens the Shelf", isOn: $model.config.shelf.openOnIconClick)
           KeyboardShortcuts.Recorder("Show or hide the Shelf", name: .toggleShelf)
           Text(
             "The Shelf is a small panel under the Bareto icon with all your menu bar items in groups. Click an icon there to open that item. Bareto never moves anything in the menu bar itself."

@@ -98,3 +98,27 @@ public struct AppConfig: Codable, Equatable, Sendable {
     }
   }
 }
+
+/// What a plain click on the Bareto icon opens.
+public enum IconClickAction: String, CaseIterable, Sendable {
+  case shelf
+  case secondaryBar
+  case menu
+}
+
+extension AppConfig {
+  /// One choice over the flags that decide it: the Shelf wins, then the Secondary Bar if it is on
+  /// and set to open from the icon, else the icon shows its menu.
+  public var iconClickAction: IconClickAction {
+    get {
+      if shelf.openOnIconClick { return .shelf }
+      if secondaryBar.enabled, secondaryBar.showOnIconClick { return .secondaryBar }
+      return .menu
+    }
+    set {
+      shelf.openOnIconClick = newValue == .shelf
+      secondaryBar.showOnIconClick = newValue == .secondaryBar
+      if newValue == .secondaryBar { secondaryBar.enabled = true }
+    }
+  }
+}
