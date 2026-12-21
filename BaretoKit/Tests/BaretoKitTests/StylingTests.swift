@@ -6,10 +6,9 @@ import Testing
 
 @Suite struct BarStyleGeometryTests {
   private let bar = CGSize(width: 1512, height: 33)
-  private let items = [CGRect(x: 1300, y: 4, width: 30, height: 24), CGRect(x: 1400, y: 4, width: 60, height: 24)]
 
   private func shapes(_ style: BarStyle, dark: Bool = false) -> [StyleShape] {
-    BarStyleGeometry.shapes(for: style, barSize: bar, itemFrames: items, dark: dark)
+    BarStyleGeometry.shapes(for: style, barSize: bar, dark: dark)
   }
 
   @Test func systemDefaultDrawsNothing() {
@@ -61,20 +60,18 @@ import Testing
     #expect(shapes(BarStyle(kind: .solid, cornerRadius: 400, inset: true))[0].cornerRadius == 13.5)
   }
 
-  @Test func pillsWrapEachItem() {
-    let result = shapes(BarStyle(kind: .pills, shadow: true))
-    #expect(result.count == 2)
-    #expect(result[0].rect == CGRect(x: 1297, y: 4, width: 36, height: 25))
-    #expect(result[0].cornerRadius == 12.5)
-    #expect(result[1].rect.width == 66)
-    #expect(result.allSatisfy { $0.shadow })
-  }
-
-  @Test func pillsSkipItemsOutsideTheBarAndNeedFrames() {
-    let offBar = [CGRect(x: -500, y: 4, width: 30, height: 24), CGRect(x: 100, y: 4, width: 0, height: 24)]
-    let result = BarStyleGeometry.shapes(for: BarStyle(kind: .pills), barSize: bar, itemFrames: offBar, dark: false)
-    #expect(result.isEmpty)
-    #expect(BarStyleGeometry.shapes(for: BarStyle(kind: .pills), barSize: bar, itemFrames: [], dark: false).isEmpty)
+  @Test func versionElevenTurnsPillsIntoGlass() throws {
+    var old = try #require(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(AppConfig())) as? ConfigJSON)
+    old["schemaVersion"] = 11
+    var profiles = try #require(old["profiles"] as? [ConfigJSON])
+    var style = try #require(profiles[0]["menuBarStyle"] as? ConfigJSON)
+    style["kind"] = "pills"
+    profiles[0]["menuBarStyle"] = style
+    old["profiles"] = profiles
+    let migrated = try ConfigMigrator.standard.migrate(old)
+    let config = try JSONDecoder().decode(AppConfig.self, from: JSONSerialization.data(withJSONObject: migrated))
+    #expect(config.profiles[0].menuBarStyle.kind == .glass)
   }
 
   @Test func stylesSurviveEncoding() throws {

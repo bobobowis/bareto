@@ -78,40 +78,11 @@ struct CurtainLayoutTests {
     #expect(covers([gone, item("a", x: 300)], .closed, CurtainSettings(hidden: [gone.id])).isEmpty)
   }
 
-  @Test func everythingLeftOfTheMarkerIsCovered() {
-    let items = [item("a", x: 300), item("b", x: 340), marker, item("c", x: 430)]
-    #expect(covers(items) == [300...370])
-  }
-
-  @Test func nothingLeftOfTheMarkerMeansNoCover() {
-    #expect(covers([marker, item("c", x: 430)]).isEmpty)
-  }
-
-  @Test func anOverflowedMarkerHidesNothingByPosition() {
-    let lost = item(BaretoItems.hiddenMarker.key, x: 400, width: 20, own: true, onScreen: false)
-    #expect(covers([item("a", x: 300), lost]).isEmpty)
-  }
-
-  @Test func alwaysHiddenItemsStayCoveredTogetherWithTheirMarker() {
-    let inner = item(BaretoItems.alwaysHiddenMarker.key, x: 330, width: 10, own: true)
-    let items = [item("secret", x: 300), inner, item("b", x: 340), marker]
-    let withInner = CurtainSettings(alwaysHidden: true)
-    #expect(covers(items, .hiddenShown, withInner) == [300...340])
-    #expect(covers(items, .hiddenShown).isEmpty)
-    #expect(covers(items, .closed, withInner) == [300...370])
-    #expect(covers(items, .allShown, withInner).isEmpty)
-  }
-
-  @Test func anAlwaysHiddenMarkerWithNothingLeftOfItCoversNothing() {
-    let inner = item(BaretoItems.alwaysHiddenMarker.key, x: 300, width: 10, own: true)
-    let items = [inner, item("b", x: 340), marker]
-    #expect(covers(items, .hiddenShown, CurtainSettings(alwaysHidden: true)).isEmpty)
-  }
-
-  @Test func anAlwaysHiddenMarkerRightOfTheMarkerIsIgnored() {
-    let inner = item(BaretoItems.alwaysHiddenMarker.key, x: 440, width: 10, own: true)
-    let items = [item("a", x: 300), marker, inner]
-    #expect(covers(items, .hiddenShown, CurtainSettings(alwaysHidden: true)).isEmpty)
+  @Test func itemsLeftOfTheMarkerAreNotCoveredUnlessPicked() {
+    let a = item("a", x: 300)
+    let items = [a, item("b", x: 340), marker, item("c", x: 430)]
+    #expect(covers(items).isEmpty)
+    #expect(covers(items, .closed, CurtainSettings(hidden: [a.id])) == [300...330])
   }
 
   @Test func clicksStepThroughTheStates() {
@@ -123,9 +94,8 @@ struct CurtainLayoutTests {
     #expect(CurtainState.allShown.toggledAll == .closed)
   }
 
-  @Test func markersAreBaretosOwnAndNeverListedAsItems() {
+  @Test func theMarkerIsBaretosOwnAndNeverListedAsAnItem() {
     #expect(BaretoItems.kind(forKey: BaretoItems.hiddenMarker.key) == .marker)
-    #expect(BaretoItems.kind(forKey: BaretoItems.alwaysHiddenMarker.key) == .marker)
   }
 
   @Test func versionTenKeepsItsCurtainSettingsAndGainsEmptyPicks() throws {
@@ -135,7 +105,7 @@ struct CurtainLayoutTests {
     old["curtain"] = ["enabled": true, "alwaysHidden": true, "revealOnHover": true, "rehideDelay": 5] as ConfigJSON
     let migrated = try ConfigMigrator.standard.migrate(old)
     let config = try JSONDecoder().decode(AppConfig.self, from: JSONSerialization.data(withJSONObject: migrated))
-    #expect(config.curtain == CurtainSettings(enabled: true, alwaysHidden: true, revealOnHover: true, rehideDelay: 5))
+    #expect(config.curtain == CurtainSettings(enabled: true, revealOnHover: true, rehideDelay: 5))
   }
 
   @Test func versionNineGainsTheCurtainSwitchedOff() throws {

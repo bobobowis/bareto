@@ -128,7 +128,7 @@ struct OnboardingView: View {
         .foregroundStyle(.green)
       Text("Bareto is ready").font(.largeTitle.bold())
       Text(
-        "Find it in the menu bar. Hold ⌘ and drag items to the left of Bareto's marker to hide them, or arrange them in Settings → Menu Bar Layout."
+        "Find it in the menu bar. To hide items, pick them in Settings → Hidden Items."
       )
       .multilineTextAlignment(.center)
       .foregroundStyle(.secondary)

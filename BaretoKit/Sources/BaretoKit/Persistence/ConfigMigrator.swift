@@ -52,8 +52,21 @@ public struct ConfigMigrator: Sendable {
 
 public enum ConfigMigrations {
   public static let all: [ConfigMigration] = [
-    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11,
+    v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8, v8ToV9, v9ToV10, v10ToV11, v11ToV12,
   ]
+
+  /// Version 12 drops the pills style. Profiles that used it get glass.
+  static let v11ToV12 = ConfigMigration(fromVersion: 11) { json in
+    guard var profiles = json["profiles"] as? [ConfigJSON] else { return }
+    for index in profiles.indices {
+      for key in ["menuBarStyle", "secondaryBarStyle"] {
+        guard var style = profiles[index][key] as? ConfigJSON, style["kind"] as? String == "pills" else { continue }
+        style["kind"] = "glass"
+        profiles[index][key] = style
+      }
+    }
+    json["profiles"] = profiles
+  }
 
   /// Version 11 lets items be picked as hidden one by one, without dragging them anywhere.
   static let v10ToV11 = ConfigMigration(fromVersion: 10) { json in

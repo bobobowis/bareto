@@ -81,18 +81,6 @@ struct HiddenItemsPane: View {
           }
         }
         .disabled(!model.config.curtain.enabled)
-
-        VStack(alignment: .leading, spacing: 6) {
-          Text("By position instead").font(.headline)
-          Text(
-            "Everything left of the ‹ marker is hidden too. To use that, hold ⌘ and drag the marker and the items yourself; Bareto does not drag."
-          )
-          .font(.callout)
-          .foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-          Toggle("Add a | marker: items left of it are always hidden", isOn: $model.config.curtain.alwaysHidden)
-        }
-        .disabled(!model.config.curtain.enabled)
       }
       .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)

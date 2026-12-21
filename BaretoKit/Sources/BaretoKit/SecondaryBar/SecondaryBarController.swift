@@ -207,7 +207,7 @@ struct StyledPanelBackground: ViewModifier {
         )
       case .outline:
         content.background(.regularMaterial, in: outline)
-      case .glass, .pills, .none:
+      case .glass, .none:
         content.modifier(GlassBackground(cornerRadius: radius))
       }
     }

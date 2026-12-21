@@ -1,7 +1,7 @@
 import AppKit
 
-/// Covers the hidden part of the menu bar on every display and owns the markers that say where
-/// that part ends. Nothing in the bar is moved and no input is synthesized.
+/// Covers the hidden items on every display and owns the marker that shows and hides them.
+/// Nothing in the bar is moved and no input is synthesized.
 @MainActor
 final class CurtainController: NSObject {
   private let store: MenuBarItemStore
@@ -10,7 +10,6 @@ final class CurtainController: NSObject {
   private(set) var state: CurtainState = .closed
 
   private var marker: NSStatusItem?
-  private var alwaysHiddenMarker: NSStatusItem?
   private var covers: [(screen: BarScreen, windows: [CoverWindow])] = []
   private var backdrops: [(screen: BarScreen, image: CGImage)] = []
   private var captureTask: Task<Void, Never>?
@@ -39,7 +38,7 @@ final class CurtainController: NSObject {
     guard settings != self.settings else { return }
     let wasEnabled = self.settings.enabled
     self.settings = settings
-    syncMarkers()
+    syncMarker()
     if settings.enabled, !wasEnabled {
       state = .closed
       startObserving()
@@ -112,9 +111,9 @@ final class CurtainController: NSObject {
     }
   }
 
-  // MARK: - Markers
+  // MARK: - Marker
 
-  private func syncMarkers() {
+  private func syncMarker() {
     if settings.enabled, marker == nil {
       marker = makeMarker(BaretoItems.hiddenMarker, action: #selector(markerClicked))
       marker?.button?.toolTip = "Show or hide the hidden items. Option-click shows the always-hidden ones too."
@@ -122,18 +121,6 @@ final class CurtainController: NSObject {
     } else if !settings.enabled, let item = marker {
       NSStatusBar.system.removeStatusItem(item)
       marker = nil
-    }
-    let wantsInner = settings.enabled && settings.alwaysHidden
-    if wantsInner, alwaysHiddenMarker == nil {
-      let item = makeMarker(BaretoItems.alwaysHiddenMarker, action: #selector(innerMarkerClicked))
-      item.button?.image = NSImage(
-        systemSymbolName: "poweron", accessibilityDescription: "Always-hidden items end here")
-      item.button?.image?.isTemplate = true
-      item.button?.toolTip = "Items left of this stay hidden."
-      alwaysHiddenMarker = item
-    } else if !wantsInner, let item = alwaysHiddenMarker {
-      NSStatusBar.system.removeStatusItem(item)
-      alwaysHiddenMarker = nil
     }
   }
 
@@ -167,8 +154,6 @@ final class CurtainController: NSObject {
       toggle()
     }
   }
-
-  @objc private func innerMarkerClicked() { toggleAll() }
 
   // MARK: - Following the bar
 
@@ -273,7 +258,9 @@ final class CurtainController: NSObject {
           x: range.lowerBound + (moves ? shift : 0),
           y: screen.frame.minY,
           width: range.upperBound - range.lowerBound,
-          height: screen.barHeight
+          // The bar's bottom edge line is drawn by the bar's own window, which the picture
+          // cannot include; the cover stops short of it so the line stays unbroken.
+          height: screen.barHeight - 1
         )
         window.place(at: rect, on: screen, picture: backdrop(for: screen))
         anyVisible = true

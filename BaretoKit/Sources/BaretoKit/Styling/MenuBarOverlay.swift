@@ -65,7 +65,6 @@ struct StyleShapesView: View {
 @MainActor
 final class OverlayModel: ObservableObject {
   @Published var style = BarStyle()
-  @Published var itemFrames: [CGRect] = []
 }
 
 private struct OverlayContent: View {
@@ -75,12 +74,7 @@ private struct OverlayContent: View {
   var body: some View {
     GeometryReader { proxy in
       StyleShapesView(
-        shapes: BarStyleGeometry.shapes(
-          for: model.style,
-          barSize: proxy.size,
-          itemFrames: model.itemFrames,
-          dark: colorScheme == .dark
-        )
+        shapes: BarStyleGeometry.shapes(for: model.style, barSize: proxy.size, dark: colorScheme == .dark)
       )
     }
   }
@@ -94,13 +88,12 @@ private struct OverlayContent: View {
 final class MenuBarOverlayController {
   private var windows: [(window: NSWindow, model: OverlayModel, screen: BarScreen)] = []
   private var style = BarStyle()
-  private var bars: [DisplayBar] = []
 
   var windowCount: Int { windows.count }
 
-  func update(style: BarStyle, bars: [DisplayBar]) {
+  func update(style: BarStyle) {
+    guard style != self.style else { return }
     self.style = style
-    self.bars = bars
     rebuild()
   }
 
@@ -117,17 +110,7 @@ final class MenuBarOverlayController {
     }
     for entry in windows {
       entry.model.style = style
-      entry.model.itemFrames = itemFrames(on: entry.screen)
     }
-  }
-
-  private func itemFrames(on screen: BarScreen) -> [CGRect] {
-    guard
-      let bar = bars.first(where: { abs($0.frame.minX - screen.frame.minX) < 1 && $0.frame.intersects(screen.frame) })
-    else { return [] }
-    return bar.items
-      .filter(\.isOnScreen)
-      .map { $0.frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY) }
   }
 
   private func makeWindow(for screen: BarScreen, model: OverlayModel) -> NSWindow {

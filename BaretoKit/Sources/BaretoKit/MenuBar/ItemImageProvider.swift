@@ -21,16 +21,24 @@ public protocol ScreenRegionCapturing: AnyObject {
 }
 
 /// Captures a screen region with ScreenCaptureKit. Status items have no windows of their own
-/// on macOS 27, so an item's picture is cropped out of the display it sits on.
+/// on macOS 27, so an item's picture is cropped out of the display it sits on. Bareto's covers
+/// are left out, so a hidden item shows as itself rather than as the bar's background.
 public final class SystemScreenRegionCapture: ScreenRegionCapturing {
   public init() {}
+
+  /// The covers sit just above the status items; Bareto's own status items stay in the picture.
+  static var coverLevel: Int { Int(CGWindowLevelForKey(.statusWindow)) }
 
   public func capture(_ rect: CGRect) async -> CGImage? {
     guard CGPreflightScreenCaptureAccess(), rect.width > 0, rect.height > 0 else { return nil }
     do {
       let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
       guard let display = content.displays.first(where: { $0.frame.intersects(rect) }) else { return nil }
-      let filter = SCContentFilter(display: display, excludingWindows: [])
+      let pid = ProcessInfo.processInfo.processIdentifier
+      let covers = content.windows.filter {
+        $0.owningApplication?.processID == pid && $0.windowLayer > Self.coverLevel
+      }
+      let filter = SCContentFilter(display: display, excludingWindows: covers)
       let configuration = SCStreamConfiguration()
       let local = rect.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
       let scale = CGFloat(filter.pointPixelScale)

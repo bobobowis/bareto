@@ -203,15 +203,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, CommandPerformi
       .removeDuplicates()
       .sink { [weak self] style in
         guard let self else { return }
-        self.overlay.update(style: style, bars: self.store.bars)
+        self.overlay.update(style: style)
         self.curtain.backdropChanged()
       }
       .store(in: &subscriptions)
     store.$bars
       .dropFirst()
-      .sink { [weak self] bars in
+      .sink { [weak self] _ in
         guard let self else { return }
-        self.overlay.update(style: self.profileInForce.menuBarStyle, bars: bars)
         // The store publishes before it holds the new value; the cover reads it from the store.
         Task { @MainActor in self.curtain.barsChanged() }
       }

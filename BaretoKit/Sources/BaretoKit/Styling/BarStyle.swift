@@ -33,7 +33,6 @@ public struct BarColors: Codable, Equatable, Sendable {
 public enum BarStyleKind: String, Codable, CaseIterable, Sendable {
   case none
   case glass
-  case pills
   case outline
   case gradient
   case solid
@@ -42,7 +41,6 @@ public enum BarStyleKind: String, Codable, CaseIterable, Sendable {
     switch self {
     case .none: "System default"
     case .glass: "Glass"
-    case .pills: "Pills"
     case .outline: "Outline"
     case .gradient: "Gradient"
     case .solid: "Solid"
@@ -111,16 +109,9 @@ public struct StyleShape: Equatable, Sendable {
 
 public enum BarStyleGeometry {
   static let insetMargin = CGSize(width: 6, height: 3)
-  static let pillPadding = CGSize(width: 3, height: 4)
 
   /// What to draw for `style` in a bar of `barSize` (the overlay's own coordinate space).
-  /// `itemFrames` are the status items' frames in that space; only the pills style needs them.
-  public static func shapes(
-    for style: BarStyle,
-    barSize: CGSize,
-    itemFrames: [CGRect],
-    dark: Bool
-  ) -> [StyleShape] {
+  public static func shapes(for style: BarStyle, barSize: CGSize, dark: Bool) -> [StyleShape] {
     let colors = style.colors(dark: dark)
     let stroke = style.borderWidth > 0 ? colors.border : nil
     let bar = CGRect(origin: .zero, size: barSize)
@@ -152,18 +143,6 @@ public enum BarStyleGeometry {
           rect: body, cornerRadius: radius, fill: .none, stroke: colors.border,
           strokeWidth: max(CGFloat(style.borderWidth), 1), shadow: style.shadow)
       ]
-    case .pills:
-      return itemFrames.filter { $0.width > 0 && bar.intersects($0) }.map { frame in
-        let pill = CGRect(
-          x: frame.minX - pillPadding.width,
-          y: pillPadding.height,
-          width: frame.width + pillPadding.width * 2,
-          height: barSize.height - pillPadding.height * 2
-        )
-        return StyleShape(
-          rect: pill, cornerRadius: pill.height / 2, fill: .solid(colors.tint), stroke: stroke,
-          strokeWidth: CGFloat(style.borderWidth), shadow: style.shadow)
-      }
     }
   }
 }

@@ -11,7 +11,7 @@ Status: Bareto used to take items out of the bar (hidden and always-hidden secti
 removed on 2026-11-18 because it could only be done by dragging items with a synthesized pointer,
 which was unreliable (`DECISIONS.md` D26). Hiding came back the same day in another form: a cover
 drawn over the items picked in Settings (D27). The cover was checked on a real menu bar in captures of
-both displays; clicking the marker, the always-hidden marker and showing on hover have not been
+both displays; clicking the marker and showing on hover have not been
 confirmed by a person. Listing items and the Shelf's contents were checked on a
 real macOS 27.2 menu bar. Clicking through the Shelf and the Secondary Bar, shortcuts and the
 panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists what was
@@ -111,8 +111,7 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
   ones are covered where they stand, which leaves a gap; nothing is dragged. Click the `‹` marker Bareto
   adds to the bar (or use the hotkey, or rest the pointer on a cover) to show them; they are covered
   again after a while. Always-hidden ones stay covered even then; Option-click `‹` shows everything.
-  Everything you ⌘-drag left of the marker yourself is hidden too. Hidden items stay in the Shelf and
-  the Secondary Bar.
+  Where an item sits never hides it. Hidden items stay in the Shelf and the Secondary Bar.
 - **Secondary Bar:** Settings → Secondary Bar. The same items in the same groups, as a strip under
   the menu bar; ←/→ and Return work in it. It can open from a hotkey, when the pointer rests in the
   menu bar, or from the Bareto icon when the icon is not set to open the Shelf.
@@ -121,13 +120,13 @@ and the three workarounds involved are in `DECISIONS.md` (D1).
 - **Profiles and triggers:** a profile is a look (bar style, Secondary Bar style, spacing). Pair one
   with a display setup, or let conditions such as battery, Wi-Fi, microphone or time of day switch
   profile for you.
-- **Appearance:** glass, pills, outline, gradient or solid menu bar; spacing; spacers; groups.
+- **Appearance:** glass, outline, gradient or solid menu bar; spacing; spacers; groups.
 - **Widgets:** CPU, GPU, memory, network, disk, battery, now playing, next event, clock, or a script.
 
 ### Known limits
 
-- Bareto does not move menu bar items. To reorder, or to put items behind the marker, ⌘-drag them
-  yourself; macOS decides what fits beside the notch.
+- Bareto does not move menu bar items. To reorder, ⌘-drag them yourself; macOS decides what fits
+  beside the notch.
 - Covered items keep their place, so hiding frees no room and leaves gaps between the items that show. The cover is not shown in full-screen
   apps. If a covered item changes width by itself, the cover catches up at the next read of the bar.
 - Run one copy only. A second copy quits at once.

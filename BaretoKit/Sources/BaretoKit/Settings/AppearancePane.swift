@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AppearancePane: View {
   @EnvironmentObject private var model: AppModel
-  @EnvironmentObject private var store: MenuBarItemStore
   @Environment(\.colorScheme) private var colorScheme
 
   private var profileIndex: Int {
@@ -21,11 +20,6 @@ struct AppearancePane: View {
         StylePreview(style: style.wrappedValue)
         if style.wrappedValue.kind != .none {
           StyleControls(style: style)
-        }
-        if style.wrappedValue.kind == .pills, store.items.isEmpty {
-          Text("Pills are drawn around each item, so they appear once Bareto can see your menu bar items.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
         }
       }
       Section("Secondary Bar") {
@@ -124,8 +118,7 @@ struct StylePreview: View {
           endPoint: .trailing
         )
         StyleShapesView(
-          shapes: BarStyleGeometry.shapes(
-            for: style, barSize: proxy.size, itemFrames: frames, dark: colorScheme == .dark)
+          shapes: BarStyleGeometry.shapes(for: style, barSize: proxy.size, dark: colorScheme == .dark)
         )
         ForEach(Array(frames.enumerated()), id: \.offset) { _, frame in
           RoundedRectangle(cornerRadius: 3)
@@ -176,17 +169,15 @@ struct StyleControls: View {
     if style.borderWidth > 0 || style.kind == .outline {
       ColorPicker("Border color", selection: color(colors.border))
     }
-    if style.kind != .pills {
-      LabeledContent("Corner radius") {
-        HStack {
-          Slider(value: $style.cornerRadius, in: 0...16, step: 1).frame(width: 140)
-            .accessibilityLabel("Corner radius")
-          Text("\(Int(style.cornerRadius)) pt").monospacedDigit().frame(width: 52, alignment: .trailing)
-        }
+    LabeledContent("Corner radius") {
+      HStack {
+        Slider(value: $style.cornerRadius, in: 0...16, step: 1).frame(width: 140)
+          .accessibilityLabel("Corner radius")
+        Text("\(Int(style.cornerRadius)) pt").monospacedDigit().frame(width: 52, alignment: .trailing)
       }
-      if showsInset {
-        Toggle("Floating bar, pulled in from the screen edges", isOn: $style.inset)
-      }
+    }
+    if showsInset {
+      Toggle("Floating bar, pulled in from the screen edges", isOn: $style.inset)
     }
     Toggle("Shadow", isOn: $style.shadow)
     Text("Light and dark appearances keep separate colors. Switch the system appearance to edit the other set.")
