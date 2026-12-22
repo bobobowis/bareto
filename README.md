@@ -1,4 +1,14 @@
-# Bareto
+<p align="center">
+  <img src="docs/images/logo.png" width="128" height="128" alt="Bareto icon: a bar counter with a row of stools">
+</p>
+
+<h1 align="center">Bareto</h1>
+
+<p align="center">
+  <a href="https://github.com/bobobowis/bareto/releases/latest">Download</a> ·
+  <a href="#install">Install</a> ·
+  <a href="docs/adr/README.md">Decisions</a>
+</p>
 
 A menu bar organizer for macOS. The **Shelf**, a small panel under Bareto's icon, and the
 **Secondary Bar**, a strip under the menu bar, list all your menu bar items in groups you name and
