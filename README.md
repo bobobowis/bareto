@@ -7,15 +7,25 @@ moves anything in the menu bar itself. It can also restyle the bar, switch looks
 
 The name is slang for a small bar, which is what the icon shows: a counter with a row of stools.
 
-Status: Bareto used to take items out of the bar (hidden and always-hidden sections). That was
-removed on 2026-11-18 because it could only be done by dragging items with a synthesized pointer,
-which was unreliable (`DECISIONS.md` D26). Hiding came back the same day in another form: a cover
-drawn over the items picked in Settings (D27). The cover was checked on a real menu bar in captures of
-both displays; clicking the marker and showing on hover have not been
-confirmed by a person. Listing items and the Shelf's contents were checked on a
-real macOS 27.2 menu bar. Clicking through the Shelf and the Secondary Bar, shortcuts and the
-panels' keyboard handling have not yet been confirmed by a person. `PROGRESS.md` lists what was
-verified and what was not.
+Status: early (0.2). Developed and used on macOS 27.2. Hiding is a cover drawn over the items you
+pick in Settings, because moving other apps' items reliably is not possible on current macOS
+([ADR 26](docs/adr/0026-hiding-is-removed-altogether.md), [ADR 27](docs/adr/0027-hiding-comes-back-as-a-cover.md)).
+
+## Install
+
+1. Download `Bareto-<version>.dmg` from [Releases](../../releases) and drag Bareto to Applications.
+2. Open it. Bareto is not notarized by Apple, so macOS blocks the first launch. Go to
+   **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Or, in Terminal:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Bareto.app
+   ```
+
+3. Grant **Accessibility** when asked (required) and **Screen Recording** (optional, for pictures of
+   items and an exact cover).
+
+Every release is signed with the same certificate, so the permissions survive updates. Or build it
+yourself with `make install` (needs Xcode and `brew install xcodegen`).
 
 ## Requirements
 
@@ -97,7 +107,7 @@ never checks for updates and enforces no license.
 `make` detects a missing Xcode and builds with SwiftPM instead (`scripts/clt-fallback/`). The result
 is the same app from the same sources, with one difference: **Shortcuts and Siri actions do not
 appear**, because the step that publishes them to the system exists only in Xcode builds. Details
-and the three workarounds involved are in `DECISIONS.md` (D1).
+and the three workarounds involved are in [ADR 1](docs/adr/0001-two-build-paths-xcode-and-a-swiftpm-fallback.md).
 
 ## Using Bareto
 
@@ -201,5 +211,9 @@ scripts/             signing, packaging, icon, SwiftPM fallback
 project.yml          XcodeGen project definition
 ```
 
-Further reading: `SPEC.md` (what to build), `DECISIONS.md` (where and why the build departs from it),
-`PROGRESS.md` (what is verified), `THIRD_PARTY.md` (dependencies).
+Further reading: [docs/spec.md](docs/spec.md) (the original spec), [docs/adr/](docs/adr/README.md)
+(where and why Bareto departs from it), [THIRD_PARTY.md](THIRD_PARTY.md) (dependencies).
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).

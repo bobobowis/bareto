@@ -4,7 +4,7 @@ APP := build/$(CONFIG)/Bareto.app
 DERIVED := build/DerivedData
 SWIFT_FORMAT := xcrun swift-format
 LINT_PATHS := BaretoKit/Sources BaretoKit/Tests BaretoKit/Package.swift App scripts/clt-fallback/PreviewsMacrosStub.swift
-# Xcode is the supported toolchain. Without it, the build falls back to SwiftPM (see DECISIONS.md).
+# Xcode is the supported toolchain. Without it, the build falls back to SwiftPM (see docs/adr/0001-*.md).
 HAS_XCODE := $(shell xcodebuild -version >/dev/null 2>&1 && echo yes || echo no)
 
 .PHONY: build test run stop lint format release clean signing project install
