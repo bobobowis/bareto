@@ -151,7 +151,7 @@ struct ShelfView: View {
     } label: {
       // The app's icon, not a picture of the menu bar item: cut out of the bar, an item brings a
       // square of the bar's colour with it, and next to app icons that looks like a mistake.
-      Image(nsImage: NSRunningApplication(processIdentifier: item.pid)?.icon ?? images.image(for: item).image)
+      Image(nsImage: ItemIcons.icon(pid: item.pid) ?? images.image(for: item).image)
         .resizable()
         .aspectRatio(contentMode: .fit)
         .frame(width: 26, height: 26)

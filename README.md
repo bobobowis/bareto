@@ -21,6 +21,20 @@ Status: early (0.2). Developed and used on macOS 27.2. Hiding is a cover drawn o
 pick in Settings, because moving other apps' items reliably is not possible on current macOS
 ([ADR 26](docs/adr/0026-hiding-is-removed-altogether.md), [ADR 27](docs/adr/0027-hiding-comes-back-as-a-cover.md)).
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/shelf.png" width="300" alt="The Shelf: menu bar items in Work, Media, Cloud and Other groups">
+  <img src="docs/images/secondary-bar.png" width="520" alt="The Secondary Bar: the same items as a strip under the menu bar">
+</p>
+
+| | |
+|---|---|
+| ![General settings](docs/images/settings-general.png) | ![Items and Groups settings](docs/images/settings-items.png) |
+| ![Hidden Items settings](docs/images/settings-hidden.png) | ![Appearance settings](docs/images/settings-appearance.png) |
+
+Made with `Bareto --demo-shots <folder>`, which renders the app with made-up items.
+
 ## Install
 
 1. Download `Bareto-<version>.dmg` from [Releases](../../releases) and drag Bareto to Applications.
@@ -55,6 +69,7 @@ make format    # rewrites sources in place
 make release   # Release build plus build/Bareto-<version>.dmg
 make install   # Release build copied to /Applications and started
 make clean     # removes build output
+build/Debug/Bareto.app/Contents/MacOS/Bareto --demo-shots docs/images   # README screenshots, made-up items
 ```
 
 The first `make build` creates a signing identity (see "Signing"). No Xcode window is ever needed.

@@ -8,6 +8,15 @@ public enum BaretoApp {
       print(Diagnostics.json(Diagnostics.snapshot(model: model, statusItemFrame: nil)))
       exit(0)
     }
+    if let flag = CommandLine.arguments.firstIndex(of: "--demo-shots") {
+      let arguments = CommandLine.arguments
+      let folder = arguments.indices.contains(flag + 1) ? arguments[flag + 1] : "demo-shots"
+      let application = NSApplication.shared
+      let delegate = DemoShots(output: URL(fileURLWithPath: folder))
+      application.delegate = delegate
+      application.run()
+      exit(0)
+    }
     // Two copies (say one in /Applications and one in a build folder) would each put their own
     // icon and widgets in the bar. The copy already running stays.
     let current = NSRunningApplication.current

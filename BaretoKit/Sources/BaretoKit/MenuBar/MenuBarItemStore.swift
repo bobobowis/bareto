@@ -30,7 +30,20 @@ public final class MenuBarItemStore: ObservableObject {
   /// How long the last read of the bar took, in milliseconds.
   public private(set) var lastRefreshMilliseconds: Double = 0
 
+  /// Replaces what was read with made-up items, for the demo screenshots (`--demo-shots`).
+  func showDemoItems(_ demo: [MenuBarItem]) {
+    demoItems = demo
+    items = demo
+    lastRefresh = Date()
+  }
+
+  private var demoItems: [MenuBarItem]?
+
   public func refresh() {
+    if let demoItems {
+      items = demoItems
+      return
+    }
     let started = DispatchTime.now().uptimeNanoseconds
     defer { lastRefreshMilliseconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 }
     let raws: [RawMenuItem]

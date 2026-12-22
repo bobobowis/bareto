@@ -52,7 +52,7 @@ struct HiddenItemsPane: View {
           Text("Items").font(.headline)
           ForEach(items) { item in
             HStack(spacing: 10) {
-              Image(nsImage: NSRunningApplication(processIdentifier: item.pid)?.icon ?? NSImage())
+              Image(nsImage: ItemIcons.icon(pid: item.pid) ?? NSImage())
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 18, height: 18)
