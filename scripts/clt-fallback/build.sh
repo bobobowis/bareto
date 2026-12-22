@@ -25,7 +25,11 @@ STAGE="$(mktemp -d)"
 APP="$STAGE/Bareto.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN/BaretoExec" "$APP/Contents/MacOS/Bareto"
-cp Resources/Info.plist "$APP/Contents/Info.plist"
+# project.yml holds the version; Xcode fills these placeholders in itself.
+MARKETING_VERSION="$(sed -n 's/^ *MARKETING_VERSION: *//p' project.yml | head -1)"
+CURRENT_PROJECT_VERSION="$(sed -n 's/^ *CURRENT_PROJECT_VERSION: *//p' project.yml | head -1)"
+sed -e "s/\$(MARKETING_VERSION)/$MARKETING_VERSION/" -e "s/\$(CURRENT_PROJECT_VERSION)/$CURRENT_PROJECT_VERSION/" \
+  Resources/Info.plist >"$APP/Contents/Info.plist"
 for resource in Resources/*; do
   case "$(basename "$resource")" in
     Info.plist | *.entitlements) ;;
