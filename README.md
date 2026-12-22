@@ -172,7 +172,7 @@ open "bareto://snapshot"        # renders Bareto's own windows to snapshots/*.pn
 ```
 
 Debug builds (`make run`) take a few more, for measuring how the system treats the bar: `capture`,
-`record`, `axpress`, `search`. They capture the screen or press items, so release builds ignore them.
+`record`, `axpress`, `backdrop`. They capture the screen or press items, so release builds ignore them.
 
 `Bareto.app/Contents/MacOS/Bareto --diagnose` prints the same snapshot for a fresh process.
 
